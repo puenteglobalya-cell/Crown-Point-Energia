@@ -82,7 +82,7 @@ function buildResumen(d: DatosComercial): string {
   <tbody id="tbl-gestiones-body">
   ${rowsHtml}
   </tbody>
-  <tr style="background:var(--navy);color:white"><td class="b" style="color:white">TOTAL</td><td colspan="3"></td><td class="r b" style="color:white">${fmtUsd(d.impacto2026, 'MM')}</td><td class="r b" style="color:white">${fmtUsd(d.impactoTotal, 'MM')}</td></tr>
+  <tr style="background:var(--navy);color:white"><td class="b" style="color:white">TOTAL</td><td colspan="2"></td><td class="r b" style="color:white">${fmtUsd(d.impacto2026, 'MM')}</td><td class="r b" style="color:white">${fmtUsd(d.impacto2027, 'MM')}</td><td class="r b" style="color:white">${fmtUsd(d.impactoTotal, 'MM')}</td></tr>
   </table>
   <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Clic en "Yacimiento", "Producto" o "Total" para ordenar la tabla.</div>
 </div>
@@ -97,7 +97,7 @@ function buildBrent(d: DatosComercial): { html: string; chartJs: string } {
     `<tr><td style="color:${color};font-weight:600">${label}</td>${serie.map(v => `<td class="r">${v !== null ? fmtNum(v) : '—'}</td>`).join('')}</tr>`
   const header = s.meses.map(m => `<th class="r">${m}</th>`).join('')
   const html = `
-<p class="intro">Evolución mensual de precios de referencia y precio neto por área, enero–octubre 2026. RCLV finalizó operaciones en agosto 2026.</p>
+<p class="intro">Evolución mensual de precios de referencia y precio neto por área, enero–octubre 2026.</p>
 <div class="card" style="padding:16px;margin-bottom:12px">
   <div style="position:relative;height:260px"><canvas id="chart-brentfull"></canvas></div>
 </div>
@@ -107,8 +107,9 @@ function buildBrent(d: DatosComercial): { html: string; chartJs: string } {
   ${rowsFor(s.etLtPq, '#4aad6e', 'ET/LT-PQ')}
   ${rowsFor(s.pcKk, '#2a5ba0', 'PC-KK')}
   ${rowsFor(s.chPpc, '#d4a84b', 'CH/PPC')}
-  ${rowsFor(s.rclv, '#2a8a9e', 'RCLV')}
+  ${rowsFor(s.rclv, '#2a8a9e', 'RCLV (*)')}
   </table>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">(*) RCLV finalizó operaciones en agosto 2026.</div>
 </div>`
   const chartJs = `
 new Chart(document.getElementById('chart-brentfull'),{
@@ -191,7 +192,7 @@ function buildDifET(d: DatosComercial): string {
     }
     const mb = i === d.diferencialET.length - 1 ? ' style="margin-bottom:16px"' : ''
     const nota = notas[i] ?? ''
-    return `<div class="tl-item"${mb}><div class="tl-dot" style="background:${colors[i] ?? 'var(--navy)'}">${i + 1}</div><div class="tl-body"><div style="display:flex;justify-content:space-between"><span style="font-size:11px;color:var(--text-muted)">${esc(item.periodo)}</span><span style="${valStyle}">${valHtml}</span></div><div style="font-size:12px;color:var(--text-secondary);margin-top:4px">${nota}</div></div></div>`
+    return `<div class="tl-item"${mb}><div class="tl-dot" style="background:${colors[i] ?? 'var(--navy)'}" title="${esc(item.periodo)}"></div><div class="tl-body"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><span style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(item.periodo)}</span><span style="${valStyle}">${valHtml}</span></div><div style="font-size:13px;color:var(--text-secondary);margin-top:4px">${nota}</div></div></div>`
   }).join('')
 
   return `
@@ -215,7 +216,6 @@ function buildTransporteTdf(d: DatosComercial): string {
   <tr><td>Transporte (1.300 km)</td>${t.transporteCosto.map(v => `<td class="r neg">${fmtNum(v)}</td>`).join('')}</tr>
   <tr><td>Otros comerciales</td>${t.otrosComerciales.map(v => `<td class="r neg">${fmtNum(v)}</td>`).join('')}</tr>
   <tr><td>Tasa</td>${t.tasa.map(v => `<td class="r neg">${fmtNum(v)}</td>`).join('')}</tr>
-  <tr><td>IIBB (3%)</td>${t.iibb.map(v => `<td class="r neg">${fmtNum(v)}</td>`).join('')}</tr>
   <tr style="background:var(--bg-accent)"><td class="b">Neto final (us$/bbl)</td>${t.netoFinal.map(v => `<td class="r b">${fmtNum(v)}</td>`).join('')}</tr>
   <tr><td>Volumen (m³)</td><td class="r" colspan="3">${fmtNum(t.volumenM3)}</td></tr>
   <tr><td>us$ total</td>${t.usdTotal.map(v => `<td class="r">${fmtNum(v, 0)}</td>`).join('')}</tr>
@@ -274,7 +274,7 @@ function buildPilgrim(d: DatosComercial): string {
   if (!p) return '<div class="card" style="padding:14px">Sin datos de Pilgrim en este archivo.</div>'
   return `
 <div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-warning,var(--bg-accent))">
-  <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px">En evaluación — no es un acuerdo cerrado</div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px">Precio de compra cerrado (sujeto a calidad del crudo) — en curso: coordinación operativa</div>
   <div style="font-size:14px;font-weight:500;line-height:1.5">${esc(p.descripcion)}</div>
 </div>
 <div class="grid4" style="margin-bottom:12px">
@@ -371,6 +371,9 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
 
   const petro = d.petrominera
   const petroRows = petro.porMes.map(m => `<tr><td class="b">${esc(m.etiqueta)}</td><td class="r">${fmtUsd(m.fee, '', 0)}</td><td class="r">${fmtNum(m.m3, 0)}</td><td class="r">${fmtUsd(m.transporteUsd, '', 0)}</td><td class="r b">${fmtUsd(m.total, '', 0)}</td></tr>`).join('')
+  const petroFeeTotal = petro.porMes.reduce((s, m) => s + m.fee, 0)
+  const petroVolTotal = petro.porMes.reduce((s, m) => s + m.m3, 0)
+  const petroTransporteTotal = petro.porMes.reduce((s, m) => s + m.transporteUsd, 0)
 
   const html = `
 <p class="intro">Gestiones comerciales de apoyo — Alianza Petrolera, venta de agua a CGC, CAPEX y Petrominera. Ver el detalle valorizado consolidado en la solapa Resumen.</p>
@@ -419,7 +422,9 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   <div style="position:relative;height:200px"><canvas id="chart-petrominera"></canvas></div>
 </div>
 <div class="card" style="padding:14px;overflow-x:auto">
-  <table><tr><th>Mes</th><th class="r">Fee</th><th class="r">Vol. (m³)</th><th class="r">Transporte</th><th class="r">Total</th></tr>${petroRows}</table>
+  <table><tr><th>Mes</th><th class="r">Fee</th><th class="r">Vol. (m³)</th><th class="r">Transporte</th><th class="r">Total</th></tr>${petroRows}
+  <tr style="background:var(--navy);color:white"><td class="b" style="color:white">TOTAL</td><td class="r b" style="color:white">${fmtUsd(petroFeeTotal, '', 0)}</td><td class="r b" style="color:white">${fmtNum(petroVolTotal, 0)}</td><td class="r b" style="color:white">${fmtUsd(petroTransporteTotal, '', 0)}</td><td class="r b" style="color:white">${fmtUsd(petro.totalAnual, 'K', 1)}</td></tr>
+  </table>
 </div>`
 
   const chartJs = `
@@ -458,14 +463,14 @@ const CSS = `
   --fill-accent:#2a5ba0;--fill-success:#4aad6e;--fill-warning:#d4a84b;--fill-danger:#e05555;
   --radius:6px;--font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--font-mono:'SFMono-Regular',Consolas,monospace;
 }
-body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-primary);font-size:14px}
+body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-primary);font-size:15px}
 .hdr{background:linear-gradient(135deg,var(--navy-d),var(--navy));padding:16px 20px 14px;color:white}
 .hdr-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .logo{width:30px;height:30px;background:var(--navy-l);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500}
-.hdr h1{font-size:18px;font-weight:500}
-.hdr p{font-size:12px;color:rgba(255,255,255,.55);margin-top:2px}
-.tabs{display:flex;background:var(--surface-2);border-bottom:0.5px solid var(--border);overflow-x:auto}
-.tab{flex:0 0 auto;padding:10px 10px;background:none;border:none;border-bottom:2px solid transparent;color:var(--text-secondary);font-size:11px;font-weight:500;cursor:pointer;white-space:nowrap;font-family:var(--font-sans);transition:.15s}
+.hdr h1{font-size:20px;font-weight:600}
+.hdr p{font-size:13px;color:rgba(255,255,255,.6);margin-top:2px}
+.tabs{display:flex;flex-wrap:wrap;background:var(--surface-2);border-bottom:0.5px solid var(--border)}
+.tab{flex:0 0 auto;padding:11px 12px;background:none;border:none;border-bottom:2px solid transparent;color:var(--text-secondary);font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:var(--font-sans);transition:.15s}
 .tab.active{border-bottom-color:var(--border-accent);color:var(--text-accent)}
 .tab:hover:not(.active){color:var(--text-primary)}
 .content{padding:16px 18px 48px;display:none}
@@ -475,16 +480,16 @@ body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-p
 .card-g{background:var(--surface-2);border:0.5px solid var(--border);border-left:3px solid var(--border-success);border-radius:12px;padding:14px 16px}
 .card-r{background:var(--surface-2);border:0.5px solid var(--border);border-left:3px solid var(--border-danger);border-radius:12px;padding:14px 16px}
 .card-a{background:var(--surface-2);border:0.5px solid var(--border);border-left:3px solid var(--border-warning);border-radius:12px;padding:14px 16px}
-.st{font-size:12px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:1.5px;margin:20px 0 10px;padding:8px 14px;background:#dce6f5;border-left:4px solid var(--navy);border-radius:0 6px 6px 0;display:block}
-.lbl{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;font-weight:500}
-.mono{font-family:var(--font-mono);font-size:12px;background:var(--surface-1);border:0.5px solid var(--border);border-radius:var(--radius);padding:6px 10px;color:var(--text-primary);margin:8px 0}
-.intro{color:var(--text-secondary);font-size:13px;line-height:1.7;margin-bottom:16px}
+.st{font-size:15px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:1px;margin:22px 0 12px;padding:10px 16px;background:#cfe0f7;border-left:5px solid var(--navy);border-radius:0 6px 6px 0;display:block}
+.lbl{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;font-weight:600}
+.mono{font-family:var(--font-mono);font-size:13px;background:var(--surface-1);border:0.5px solid var(--border);border-radius:var(--radius);padding:6px 10px;color:var(--text-primary);margin:8px 0}
+.intro{color:var(--text-secondary);font-size:14px;line-height:1.7;margin-bottom:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.big{font-size:22px;font-weight:500;color:var(--text-primary)}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th{text-align:left;padding:5px 8px;color:var(--text-muted);font-weight:500;font-size:11px;border-bottom:0.5px solid var(--border)}
+.big{font-size:24px;font-weight:600;color:var(--text-primary)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;padding:7px 8px;color:var(--navy);font-weight:700;font-size:13px;border-bottom:1.5px solid var(--border)}
 th.r{text-align:right}
 td{padding:7px 8px;border-bottom:0.5px solid var(--border);color:var(--text-primary)}
 td.r{text-align:right;font-variant-numeric:tabular-nums}
@@ -493,9 +498,9 @@ tr:last-child td{border-bottom:none}
 .neg{color:var(--text-danger);font-weight:500}
 .mu{color:var(--text-muted)}
 .b{font-weight:600}
-.tl-item{display:flex;gap:12px;margin-bottom:12px}
-.tl-dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:11px;font-weight:500;flex-shrink:0}
-.tl-body{flex:1;background:var(--surface-1);border-radius:8px;padding:10px 14px}
+.tl-item{display:flex;gap:14px;margin-bottom:12px}
+.tl-dot{width:14px;height:14px;margin-top:6px;border-radius:50%;flex-shrink:0}
+.tl-body{flex:1;background:var(--surface-1);border-radius:8px;padding:12px 16px}
 .print-btn{position:fixed;bottom:20px;right:20px;background:var(--navy);color:white;border:none;border-radius:8px;padding:10px 18px;font-size:13px;font-weight:500;cursor:pointer;font-family:var(--font-sans);display:flex;align-items:center;gap:8px;box-shadow:0 4px 12px rgba(27,63,110,0.3);z-index:999}
 @media print{
   .tabs{display:none}

@@ -105,7 +105,6 @@ export interface Transporte {
   transporteCosto: number[]
   otrosComerciales: number[]
   tasa: number[]
-  iibb: number[]
   netoFinal: number[]
   volumenM3: number
   usdTotal: number[]
@@ -475,12 +474,11 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
     transporteCosto: colsTdf.map(c => num(cellOf(wsTdf, 15, c))),
     otrosComerciales: colsTdf.map(c => num(cellOf(wsTdf, 16, c))),
     tasa: colsTdf.map(c => num(cellOf(wsTdf, 17, c))),
-    iibb: colsTdf.map(c => num(cellOf(wsTdf, 18, c))),
-    netoFinal: colsTdf.map(c => num(cellOf(wsTdf, 20, c))),
-    volumenM3: num(cellOf(wsTdf, 22, 3)),
-    usdTotal: colsTdf.map(c => num(cellOf(wsTdf, 24, c))),
-    usdPropuestaRoch: colsTdf.map(c => num(cellOf(wsTdf, 26, c))),
-    netoIncremental: colsTdf.map(c => num(cellOf(wsTdf, 28, c))),
+    netoFinal: colsTdf.map(c => num(cellOf(wsTdf, 19, c))),
+    volumenM3: num(cellOf(wsTdf, 21, 3)),
+    usdTotal: colsTdf.map(c => num(cellOf(wsTdf, 23, c))),
+    usdPropuestaRoch: colsTdf.map(c => num(cellOf(wsTdf, 25, c))),
+    netoIncremental: colsTdf.map(c => num(cellOf(wsTdf, 27, c))),
   }
 
   if (meses.length === 0) {
