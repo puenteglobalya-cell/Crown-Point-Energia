@@ -8,6 +8,7 @@ export const runtime = 'nodejs'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIPO_ID_RE = /^[a-z0-9_]{1,40}$/
+const HORA_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -34,6 +35,24 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (!TIPO_ID_RE.test(body.tipo)) return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 })
     patch.tipo = body.tipo
   }
+  if ('hora_inicio' in body) {
+    if (body.hora_inicio !== null && !(typeof body.hora_inicio === 'string' && HORA_RE.test(body.hora_inicio))) {
+      return NextResponse.json({ error: 'Hora de inicio inválida' }, { status: 400 })
+    }
+    patch.hora_inicio = body.hora_inicio
+  }
+  if ('hora_fin' in body) {
+    if (body.hora_fin !== null && !(typeof body.hora_fin === 'string' && HORA_RE.test(body.hora_fin))) {
+      return NextResponse.json({ error: 'Hora de fin inválida' }, { status: 400 })
+    }
+    patch.hora_fin = body.hora_fin
+  }
+  if ('modalidad' in body) {
+    if (body.modalidad !== null && body.modalidad !== 'presencial' && body.modalidad !== 'virtual') {
+      return NextResponse.json({ error: 'Modalidad inválida' }, { status: 400 })
+    }
+    patch.modalidad = body.modalidad
+  }
   if (Object.keys(patch).length === 0) return NextResponse.json({ error: 'Nada para actualizar' }, { status: 400 })
 
   const db = createSupabaseServerAdminClient()
@@ -41,7 +60,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     .from('comercial_calendario_notas')
     .update(patch)
     .eq('id', params.id)
-    .select('id, fecha, texto, hecho, tipo, created_at')
+    .select('id, fecha, texto, hecho, tipo, hora_inicio, hora_fin, modalidad, created_at')
     .single()
   if (error) return dbError(error)
 

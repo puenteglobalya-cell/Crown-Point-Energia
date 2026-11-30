@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 type Adjunto = { id: string; file_name: string; file_size: number | null; created_at: string }
 type TipoNota = string
-type Nota = { id: string; fecha: string; texto: string; hecho: boolean; tipo?: TipoNota; created_at: string; comercial_calendario_adjuntos?: Adjunto[] }
+type Modalidad = 'presencial' | 'virtual'
+type Nota = {
+  id: string; fecha: string; texto: string; hecho: boolean; tipo?: TipoNota
+  hora_inicio?: string | null; hora_fin?: string | null; modalidad?: Modalidad | null
+  created_at: string; comercial_calendario_adjuntos?: Adjunto[]
+}
 type Licencia = { id: string; nombre: string; tipo: 'vacaciones' | 'licencia'; fecha_desde: string; fecha_hasta: string; notas: string | null }
 type TipoCategoria = { id: string; nombre: string; color: string; orden: number }
 
@@ -153,6 +158,9 @@ export default function CalendarioComercial() {
   const [draftFecha, setDraftFecha] = useState<string | null>(null)
   const [draftTexto, setDraftTexto] = useState('')
   const [draftTipoNota, setDraftTipoNota] = useState<TipoNota>('general')
+  const [draftHoraInicio, setDraftHoraInicio] = useState('')
+  const [draftHoraFin, setDraftHoraFin] = useState('')
+  const [draftModalidad, setDraftModalidad] = useState<Modalidad | ''>('')
   const [draftRepetir, setDraftRepetir] = useState(false)
   const [draftTipo, setDraftTipo] = useState<RecurrenciaTipo>('mensual')
   const [draftCantidad, setDraftCantidad] = useState(3)
@@ -311,11 +319,14 @@ export default function CalendarioComercial() {
     await fetch(`/api/comercial/calendario/licencias/${id}`, { method: 'DELETE' }).catch(() => {})
   }
 
-  async function crearNota(fecha: string, texto: string, tipo?: TipoNota): Promise<Nota | null> {
+  async function crearNota(
+    fecha: string, texto: string, tipo?: TipoNota,
+    horaInicio?: string | null, horaFin?: string | null, modalidad?: Modalidad | null,
+  ): Promise<Nota | null> {
     const res = await fetch('/api/comercial/calendario', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ fecha, texto, tipo }),
+      body: JSON.stringify({ fecha, texto, tipo, hora_inicio: horaInicio || null, hora_fin: horaFin || null, modalidad: modalidad || null }),
     })
     if (!res.ok) return null
     return res.json() as Promise<Nota>
@@ -348,16 +359,19 @@ export default function CalendarioComercial() {
     if (!texto) return
     setSaving(true)
     try {
-      let candidatas: { fecha: string; texto: string; tipo: TipoNota }[] = [{ fecha, texto, tipo: draftTipoNota }]
+      let candidatas: { fecha: string; texto: string; tipo: TipoNota; horaInicio: string; horaFin: string; modalidad: Modalidad | '' }[] =
+        [{ fecha, texto, tipo: draftTipoNota, horaInicio: draftHoraInicio, horaFin: draftHoraFin, modalidad: draftModalidad }]
       if (draftRepetir) {
         candidatas = candidatas.concat(
-          calcularFechasRecurrentes(fecha, draftTipo, draftCantidad, draftDiasHabiles).map(f => ({ fecha: f, texto, tipo: draftTipoNota }))
+          calcularFechasRecurrentes(fecha, draftTipo, draftCantidad, draftDiasHabiles).map(f => (
+            { fecha: f, texto, tipo: draftTipoNota, horaInicio: draftHoraInicio, horaFin: draftHoraFin, modalidad: draftModalidad }
+          ))
         )
       }
       if (candidatas.length > 1) candidatas = await filtrarNoDuplicadas(candidatas)
       if (candidatas.length === 0) { setDraftFecha(null); setDraftTexto(''); setDraftRepetir(false); return }
 
-      const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo)))
+      const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo, c.horaInicio, c.horaFin, c.modalidad || null)))
       setNotas(prev => {
         const next = { ...prev }
         creadas.forEach((nota, i) => {
@@ -371,6 +385,9 @@ export default function CalendarioComercial() {
       setDraftFecha(null)
       setDraftRepetir(false)
       setDraftTipoNota('general')
+      setDraftHoraInicio('')
+      setDraftHoraFin('')
+      setDraftModalidad('')
     } finally {
       setSaving(false)
     }
@@ -392,11 +409,14 @@ export default function CalendarioComercial() {
     const porCrear = Object.values(origenes).flat()
     if (porCrear.length === 0) { setFlash('No hay notas en el mes actual para copiar'); setTimeout(() => setFlash(''), 2500); setCopiandoMes(false); return }
 
-    let candidatas = porCrear.map(n => ({ fecha: addMonthsClamped(n.fecha, offsetMeses), texto: n.texto, tipo: n.tipo }))
+    let candidatas = porCrear.map(n => ({
+      fecha: addMonthsClamped(n.fecha, offsetMeses), texto: n.texto, tipo: n.tipo,
+      horaInicio: n.hora_inicio ?? null, horaFin: n.hora_fin ?? null, modalidad: n.modalidad ?? null,
+    }))
     candidatas = await filtrarNoDuplicadas(candidatas)
     if (candidatas.length === 0) { setFlash('No se copió nada (todo ya existía)'); setTimeout(() => setFlash(''), 2500); setCopiandoMes(false); setCopiaDestino(''); return }
 
-    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo)))
+    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo, c.horaInicio, c.horaFin, c.modalidad)))
     const nuevasPorFecha: Record<string, Nota[]> = {}
     creadas.forEach((nota, i) => {
       if (!nota) return
@@ -460,6 +480,17 @@ export default function CalendarioComercial() {
     }).catch(() => {})
   }
 
+  async function cambiarHorario(nota: Nota, horaInicio: string, horaFin: string, modalidad: Modalidad | '') {
+    const patch = { hora_inicio: horaInicio || null, hora_fin: horaFin || null, modalidad: modalidad || null }
+    setNotas(prev => ({ ...prev, [nota.fecha]: prev[nota.fecha].map(n => n.id === nota.id ? { ...n, ...patch } : n) }))
+    setModalNota(prev => prev ? { ...prev, ...patch } : prev)
+    await fetch(`/api/comercial/calendario/${nota.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {})
+  }
+
   async function posponerNota(nota: Nota, nuevaFecha: string) {
     if (nuevaFecha === nota.fecha) return
     setNotas(prev => {
@@ -477,11 +508,14 @@ export default function CalendarioComercial() {
   }
 
   async function repetirDesdeNota(nota: Nota, tipo: RecurrenciaTipo, cantidad: number, diasHabiles: number) {
-    let candidatas = calcularFechasRecurrentes(nota.fecha, tipo, cantidad, diasHabiles).map(f => ({ fecha: f, texto: nota.texto, tipo: nota.tipo }))
+    let candidatas = calcularFechasRecurrentes(nota.fecha, tipo, cantidad, diasHabiles).map(f => ({
+      fecha: f, texto: nota.texto, tipo: nota.tipo,
+      horaInicio: nota.hora_inicio ?? null, horaFin: nota.hora_fin ?? null, modalidad: nota.modalidad ?? null,
+    }))
     candidatas = await filtrarNoDuplicadas(candidatas)
     if (candidatas.length === 0) { setFlash('No se creó nada (todo ya existía)'); setTimeout(() => setFlash(''), 2500); return }
 
-    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo)))
+    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo, c.horaInicio, c.horaFin, c.modalidad)))
     setNotas(prev => {
       const next = { ...prev }
       creadas.forEach((n, i) => {
@@ -757,6 +791,12 @@ export default function CalendarioComercial() {
                           style={{ flex: 1, textDecoration: n.hecho ? 'line-through' : 'none', color: n.hecho ? '#8e91b0' : 'var(--fg)', wordBreak: 'break-word', cursor: 'pointer' }}
                           title={labelDeTipo(n.tipo)}
                         >
+                          {n.hora_inicio && (
+                            <strong style={{ fontWeight: 700 }}>
+                              {n.hora_inicio.slice(0, 5)}{n.hora_fin ? `–${n.hora_fin.slice(0, 5)}` : ''}{' '}
+                            </strong>
+                          )}
+                          {n.modalidad && <span title={n.modalidad === 'virtual' ? 'Virtual' : 'Presencial'}>{n.modalidad === 'virtual' ? '💻 ' : '📍 '}</span>}
                           {n.texto}
                           {nAdjuntos > 0 && <span style={{ color: '#2a8a9e', marginLeft: 4 }}>📎{nAdjuntos}</span>}
                         </span>
@@ -792,6 +832,30 @@ export default function CalendarioComercial() {
                       style={{ fontSize: 10, padding: '2px 4px', borderRadius: 3, border: '1px solid var(--rule)', color: colorDeTipo(draftTipoNota) }}
                     >
                       {categorias.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                    </select>
+                    <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
+                      <input
+                        type="time"
+                        value={draftHoraInicio}
+                        onChange={e => setDraftHoraInicio(e.target.value)}
+                        style={{ fontSize: 10, padding: '2px 3px', borderRadius: 3, border: '1px solid var(--rule)', width: 66 }}
+                      />
+                      <span style={{ fontSize: 10, color: '#8e91b0' }}>a</span>
+                      <input
+                        type="time"
+                        value={draftHoraFin}
+                        onChange={e => setDraftHoraFin(e.target.value)}
+                        style={{ fontSize: 10, padding: '2px 3px', borderRadius: 3, border: '1px solid var(--rule)', width: 66 }}
+                      />
+                    </div>
+                    <select
+                      value={draftModalidad}
+                      onChange={e => setDraftModalidad(e.target.value as Modalidad | '')}
+                      style={{ fontSize: 10, padding: '2px 4px', borderRadius: 3, border: '1px solid var(--rule)' }}
+                    >
+                      <option value="">Modalidad (opcional)</option>
+                      <option value="presencial">📍 Presencial</option>
+                      <option value="virtual">💻 Virtual</option>
                     </select>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#8e91b0', cursor: 'pointer' }}>
                       <input type="checkbox" checked={draftRepetir} onChange={e => setDraftRepetir(e.target.checked)} />
@@ -836,7 +900,7 @@ export default function CalendarioComercial() {
                         Guardar
                       </button>
                       <button
-                        onClick={() => { setDraftFecha(null); setDraftTexto(''); setDraftRepetir(false) }}
+                        onClick={() => { setDraftFecha(null); setDraftTexto(''); setDraftRepetir(false); setDraftHoraInicio(''); setDraftHoraFin(''); setDraftModalidad('') }}
                         style={{ fontSize: 10.5, padding: '3px 8px', borderRadius: 4, border: '1px solid var(--rule)', background: 'none', cursor: 'pointer' }}
                       >
                         Cancelar
@@ -861,6 +925,7 @@ export default function CalendarioComercial() {
           onClose={() => setModalNota(null)}
           onGuardarTexto={texto => guardarTextoModal(modalNota, texto)}
           onCambiarTipo={tipo => cambiarTipoNota(modalNota, tipo)}
+          onCambiarHorario={(horaInicio, horaFin, modalidad) => cambiarHorario(modalNota, horaInicio, horaFin, modalidad)}
           onPosponer={nuevaFecha => posponerNota(modalNota, nuevaFecha)}
           onRepetir={(tipo, cantidad, diasHabiles) => repetirDesdeNota(modalNota, tipo, cantidad, diasHabiles)}
           onBorrar={() => borrarNota(modalNota)}
@@ -982,13 +1047,14 @@ function FormLicencia({ onGuardar }: { onGuardar: (nombre: string, tipo: 'vacaci
 }
 
 function NotaModal({
-  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
+  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onCambiarHorario, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
 }: {
   nota: Nota
   categorias: TipoCategoria[]
   onClose: () => void
   onGuardarTexto: (texto: string) => void
   onCambiarTipo: (tipo: TipoNota) => void
+  onCambiarHorario: (horaInicio: string, horaFin: string, modalidad: Modalidad | '') => void
   onPosponer: (nuevaFecha: string) => void
   onRepetir: (tipo: RecurrenciaTipo, cantidad: number, diasHabiles: number) => void
   onBorrar: () => void
@@ -996,6 +1062,9 @@ function NotaModal({
   onAdjuntoBorrado: (id: string) => void
 }) {
   const [texto, setTexto] = useState(nota.texto)
+  const [horaInicio, setHoraInicio] = useState(nota.hora_inicio?.slice(0, 5) ?? '')
+  const [horaFin, setHoraFin] = useState(nota.hora_fin?.slice(0, 5) ?? '')
+  const [modalidad, setModalidad] = useState<Modalidad | ''>(nota.modalidad ?? '')
   const [repitiendo, setRepitiendo] = useState(false)
   const [repTipo, setRepTipo] = useState<RecurrenciaTipo>('mensual')
   const [repCantidad, setRepCantidad] = useState(3)
@@ -1063,6 +1132,32 @@ function NotaModal({
             style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)', color: categorias.find(c => c.id === nota.tipo)?.color ?? categorias[0]?.color, fontWeight: 600 }}
           >
             {categorias.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+          </select>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: '#8e91b0', textTransform: 'uppercase', letterSpacing: '.04em' }}>Horario</span>
+          <input
+            type="time"
+            value={horaInicio}
+            onChange={e => { setHoraInicio(e.target.value); onCambiarHorario(e.target.value, horaFin, modalidad) }}
+            style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)' }}
+          />
+          <span style={{ fontSize: 11, color: '#8e91b0' }}>a</span>
+          <input
+            type="time"
+            value={horaFin}
+            onChange={e => { setHoraFin(e.target.value); onCambiarHorario(horaInicio, e.target.value, modalidad) }}
+            style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)' }}
+          />
+          <select
+            value={modalidad}
+            onChange={e => { const v = e.target.value as Modalidad | ''; setModalidad(v); onCambiarHorario(horaInicio, horaFin, v) }}
+            style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)' }}
+          >
+            <option value="">Sin modalidad</option>
+            <option value="presencial">📍 Presencial</option>
+            <option value="virtual">💻 Virtual</option>
           </select>
         </div>
 
