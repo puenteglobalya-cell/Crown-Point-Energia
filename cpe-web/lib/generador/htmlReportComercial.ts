@@ -126,7 +126,7 @@ new Chart(document.getElementById('chart-resumen-rank'),{
 function buildBrent(d: DatosComercial): { html: string; chartJs: string } {
   const s = d.serieBrent
   const rowsFor = (serie: (number | null)[], color: string, label: string) =>
-    `<tr><td style="color:${color};font-weight:600">${label}</td>${serie.map(v => `<td class="r">${v !== null ? fmtNum(v) : '—'}</td>`).join('')}</tr>`
+    `<tr><td style="color:${color};font-weight:800">${label}</td>${serie.map(v => `<td class="r" style="font-weight:600">${v !== null ? fmtNum(v) : '—'}</td>`).join('')}</tr>`
   const header = s.meses.map(m => `<th class="r">${m}</th>`).join('')
   const html = `
 <p class="intro">Evolución mensual de precios de referencia y precio neto por área, enero–octubre 2026.</p>
@@ -134,12 +134,12 @@ function buildBrent(d: DatosComercial): { html: string; chartJs: string } {
   <div style="position:relative;height:260px"><canvas id="chart-brentfull"></canvas></div>
 </div>
 <div class="card" style="padding:16px;margin-bottom:12px;overflow-x:auto">
-  <table style="font-size:11px"><tr><th></th>${header}</tr>
-  ${rowsFor(s.iceBrent, '#e05555', 'ICE Brent')}
-  ${rowsFor(s.etLtPq, '#4aad6e', 'ET/LT-PQ')}
-  ${rowsFor(s.pcKk, '#2a5ba0', 'PC-KK')}
-  ${rowsFor(s.chPpc, '#d4a84b', 'CH/PPC')}
-  ${rowsFor(s.rclv, '#2a8a9e', 'RCLV (*)')}
+  <table><tr><th></th>${header}</tr>
+  ${rowsFor(s.iceBrent, '#c0392b', 'ICE Brent')}
+  ${rowsFor(s.etLtPq, '#2d7a4a', 'ET/LT-PQ')}
+  ${rowsFor(s.pcKk, '#1b3f6e', 'PC-KK')}
+  ${rowsFor(s.chPpc, '#9a6c10', 'CH/PPC')}
+  ${rowsFor(s.rclv, '#1f6e7a', 'RCLV (*)')}
   </table>
   <div style="font-size:11px;color:var(--text-muted);margin-top:8px">(*) RCLV finalizó operaciones en agosto 2026.</div>
 </div>`
