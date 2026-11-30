@@ -7,6 +7,7 @@ import { dbError } from '@/lib/api-error'
 export const runtime = 'nodejs'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const TIPOS_NOTA_IDS = ['general', 'reunion', 'vencimiento', 'viaje', 'cobro_pago']
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -29,6 +30,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (!/^\d{4}-\d{2}-\d{2}$/.test(body.fecha)) return NextResponse.json({ error: 'Fecha inválida' }, { status: 400 })
     patch.fecha = body.fecha
   }
+  if (typeof body.tipo === 'string') {
+    if (!TIPOS_NOTA_IDS.includes(body.tipo)) return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 })
+    patch.tipo = body.tipo
+  }
   if (Object.keys(patch).length === 0) return NextResponse.json({ error: 'Nada para actualizar' }, { status: 400 })
 
   const db = createSupabaseServerAdminClient()
@@ -36,7 +41,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     .from('comercial_calendario_notas')
     .update(patch)
     .eq('id', params.id)
-    .select('id, fecha, texto, hecho, created_at')
+    .select('id, fecha, texto, hecho, tipo, created_at')
     .single()
   if (error) return dbError(error)
 

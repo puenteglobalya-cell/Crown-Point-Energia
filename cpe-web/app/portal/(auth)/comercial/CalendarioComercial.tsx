@@ -3,8 +3,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 type Adjunto = { id: string; file_name: string; file_size: number | null; created_at: string }
-type Nota = { id: string; fecha: string; texto: string; hecho: boolean; created_at: string; comercial_calendario_adjuntos?: Adjunto[] }
+type TipoNota = 'general' | 'reunion' | 'vencimiento' | 'viaje' | 'cobro_pago'
+type Nota = { id: string; fecha: string; texto: string; hecho: boolean; tipo?: TipoNota; created_at: string; comercial_calendario_adjuntos?: Adjunto[] }
 type Licencia = { id: string; nombre: string; tipo: 'vacaciones' | 'licencia'; fecha_desde: string; fecha_hasta: string; notas: string | null }
+
+// Tipos de tarea con color propio -- para que resalten más en la grilla.
+const TIPOS_NOTA: { id: TipoNota; label: string; color: string }[] = [
+  { id: 'general', label: 'General', color: '#2a8a9e' },
+  { id: 'reunion', label: 'Reunión', color: '#4aad6e' },
+  { id: 'vencimiento', label: 'Vencimiento', color: '#e05555' },
+  { id: 'viaje', label: 'Viaje', color: '#8e6fc9' },
+  { id: 'cobro_pago', label: 'Cobro/Pago', color: '#d4a84b' },
+]
+function colorDeTipo(tipo?: TipoNota) {
+  return TIPOS_NOTA.find(t => t.id === tipo)?.color ?? TIPOS_NOTA[0].color
+}
+function labelDeTipo(tipo?: TipoNota) {
+  return TIPOS_NOTA.find(t => t.id === tipo)?.label ?? TIPOS_NOTA[0].label
+}
 
 // Paleta determinística por nombre -- la misma persona siempre sale con el
 // mismo color, sin tener que asignarlo a mano.
@@ -147,6 +163,7 @@ export default function CalendarioComercial() {
   const [loading, setLoading] = useState(false)
   const [draftFecha, setDraftFecha] = useState<string | null>(null)
   const [draftTexto, setDraftTexto] = useState('')
+  const [draftTipoNota, setDraftTipoNota] = useState<TipoNota>('general')
   const [draftRepetir, setDraftRepetir] = useState(false)
   const [draftTipo, setDraftTipo] = useState<RecurrenciaTipo>('mensual')
   const [draftCantidad, setDraftCantidad] = useState(3)
@@ -251,11 +268,11 @@ export default function CalendarioComercial() {
     await fetch(`/api/comercial/calendario/licencias/${id}`, { method: 'DELETE' }).catch(() => {})
   }
 
-  async function crearNota(fecha: string, texto: string): Promise<Nota | null> {
+  async function crearNota(fecha: string, texto: string, tipo?: TipoNota): Promise<Nota | null> {
     const res = await fetch('/api/comercial/calendario', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ fecha, texto }),
+      body: JSON.stringify({ fecha, texto, tipo }),
     })
     if (!res.ok) return null
     return res.json() as Promise<Nota>
@@ -264,7 +281,7 @@ export default function CalendarioComercial() {
   // Antes de crear copias (recurrencia, "copiar mes"), chequea si ya existe
   // una nota con el mismo texto en la misma fecha y le pregunta al usuario
   // si quiere omitir esas duplicadas o crearlas igual.
-  async function filtrarNoDuplicadas(candidatas: { fecha: string; texto: string }[]): Promise<{ fecha: string; texto: string }[]> {
+  async function filtrarNoDuplicadas<T extends { fecha: string; texto: string }>(candidatas: T[]): Promise<T[]> {
     if (candidatas.length === 0) return []
     const fechasOrdenadas = [...candidatas.map(c => c.fecha)].sort()
     const existentesPorFecha = await fetchNotas(fechasOrdenadas[0], fechasOrdenadas[fechasOrdenadas.length - 1])
@@ -288,16 +305,16 @@ export default function CalendarioComercial() {
     if (!texto) return
     setSaving(true)
     try {
-      let candidatas = [{ fecha, texto }]
+      let candidatas: { fecha: string; texto: string; tipo: TipoNota }[] = [{ fecha, texto, tipo: draftTipoNota }]
       if (draftRepetir) {
         candidatas = candidatas.concat(
-          calcularFechasRecurrentes(fecha, draftTipo, draftCantidad, draftDiasHabiles).map(f => ({ fecha: f, texto }))
+          calcularFechasRecurrentes(fecha, draftTipo, draftCantidad, draftDiasHabiles).map(f => ({ fecha: f, texto, tipo: draftTipoNota }))
         )
       }
       if (candidatas.length > 1) candidatas = await filtrarNoDuplicadas(candidatas)
       if (candidatas.length === 0) { setDraftFecha(null); setDraftTexto(''); setDraftRepetir(false); return }
 
-      const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto)))
+      const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo)))
       setNotas(prev => {
         const next = { ...prev }
         creadas.forEach((nota, i) => {
@@ -310,6 +327,7 @@ export default function CalendarioComercial() {
       setDraftTexto('')
       setDraftFecha(null)
       setDraftRepetir(false)
+      setDraftTipoNota('general')
     } finally {
       setSaving(false)
     }
@@ -331,11 +349,11 @@ export default function CalendarioComercial() {
     const porCrear = Object.values(origenes).flat()
     if (porCrear.length === 0) { setFlash('No hay notas en el mes actual para copiar'); setTimeout(() => setFlash(''), 2500); setCopiandoMes(false); return }
 
-    let candidatas = porCrear.map(n => ({ fecha: addMonthsClamped(n.fecha, offsetMeses), texto: n.texto }))
+    let candidatas = porCrear.map(n => ({ fecha: addMonthsClamped(n.fecha, offsetMeses), texto: n.texto, tipo: n.tipo }))
     candidatas = await filtrarNoDuplicadas(candidatas)
     if (candidatas.length === 0) { setFlash('No se copió nada (todo ya existía)'); setTimeout(() => setFlash(''), 2500); setCopiandoMes(false); setCopiaDestino(''); return }
 
-    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto)))
+    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo)))
     const nuevasPorFecha: Record<string, Nota[]> = {}
     creadas.forEach((nota, i) => {
       if (!nota) return
@@ -389,6 +407,16 @@ export default function CalendarioComercial() {
     }).catch(() => {})
   }
 
+  async function cambiarTipoNota(nota: Nota, tipo: TipoNota) {
+    setNotas(prev => ({ ...prev, [nota.fecha]: prev[nota.fecha].map(n => n.id === nota.id ? { ...n, tipo } : n) }))
+    setModalNota(prev => prev ? { ...prev, tipo } : prev)
+    await fetch(`/api/comercial/calendario/${nota.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ tipo }),
+    }).catch(() => {})
+  }
+
   async function posponerNota(nota: Nota, nuevaFecha: string) {
     if (nuevaFecha === nota.fecha) return
     setNotas(prev => {
@@ -406,11 +434,11 @@ export default function CalendarioComercial() {
   }
 
   async function repetirDesdeNota(nota: Nota, tipo: RecurrenciaTipo, cantidad: number, diasHabiles: number) {
-    let candidatas = calcularFechasRecurrentes(nota.fecha, tipo, cantidad, diasHabiles).map(f => ({ fecha: f, texto: nota.texto }))
+    let candidatas = calcularFechasRecurrentes(nota.fecha, tipo, cantidad, diasHabiles).map(f => ({ fecha: f, texto: nota.texto, tipo: nota.tipo }))
     candidatas = await filtrarNoDuplicadas(candidatas)
     if (candidatas.length === 0) { setFlash('No se creó nada (todo ya existía)'); setTimeout(() => setFlash(''), 2500); return }
 
-    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto)))
+    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo)))
     setNotas(prev => {
       const next = { ...prev }
       creadas.forEach((n, i) => {
@@ -544,6 +572,12 @@ export default function CalendarioComercial() {
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', padding: '10px 18px', fontSize: 11, color: '#8e91b0', borderBottom: '1px solid var(--rule)' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(224,85,85,0.12)', border: '1px solid rgba(224,85,85,0.4)', display: 'inline-block' }} />Fin de semana / feriado</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, border: '2px solid #2a8a9e', display: 'inline-block' }} />Próximos 7 días</span>
+        {TIPOS_NOTA.map(t => (
+          <span key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <span style={{ width: 9, height: 9, borderRadius: '50%', background: t.color, display: 'inline-block' }} />
+            {t.label}
+          </span>
+        ))}
       </div>
 
       {/* Licencias / vacaciones */}
@@ -637,7 +671,7 @@ export default function CalendarioComercial() {
                   {items.map(n => {
                     const nAdjuntos = n.comercial_calendario_adjuntos?.length ?? 0
                     return (
-                      <div key={n.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 4, fontSize: 11, lineHeight: 1.3 }}>
+                      <div key={n.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 4, fontSize: 11, lineHeight: 1.3, borderLeft: `3px solid ${colorDeTipo(n.tipo)}`, paddingLeft: 4 }}>
                         <input
                           type="checkbox"
                           checked={n.hecho}
@@ -647,7 +681,7 @@ export default function CalendarioComercial() {
                         <span
                           onClick={() => setModalNota(n)}
                           style={{ flex: 1, textDecoration: n.hecho ? 'line-through' : 'none', color: n.hecho ? '#8e91b0' : 'var(--fg)', wordBreak: 'break-word', cursor: 'pointer' }}
-                          title="Ver / editar nota"
+                          title={labelDeTipo(n.tipo)}
                         >
                           {n.texto}
                           {nAdjuntos > 0 && <span style={{ color: '#2a8a9e', marginLeft: 4 }}>📎{nAdjuntos}</span>}
@@ -678,6 +712,13 @@ export default function CalendarioComercial() {
                       maxLength={500}
                       style={{ fontSize: 11, padding: '4px 6px', borderRadius: 4, border: '1px solid var(--rule)', width: '100%', boxSizing: 'border-box' }}
                     />
+                    <select
+                      value={draftTipoNota}
+                      onChange={e => setDraftTipoNota(e.target.value as TipoNota)}
+                      style={{ fontSize: 10, padding: '2px 4px', borderRadius: 3, border: '1px solid var(--rule)', color: colorDeTipo(draftTipoNota) }}
+                    >
+                      {TIPOS_NOTA.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    </select>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#8e91b0', cursor: 'pointer' }}>
                       <input type="checkbox" checked={draftRepetir} onChange={e => setDraftRepetir(e.target.checked)} />
                       Repetir
@@ -744,6 +785,7 @@ export default function CalendarioComercial() {
           nota={modalNota}
           onClose={() => setModalNota(null)}
           onGuardarTexto={texto => guardarTextoModal(modalNota, texto)}
+          onCambiarTipo={tipo => cambiarTipoNota(modalNota, tipo)}
           onPosponer={nuevaFecha => posponerNota(modalNota, nuevaFecha)}
           onRepetir={(tipo, cantidad, diasHabiles) => repetirDesdeNota(modalNota, tipo, cantidad, diasHabiles)}
           onBorrar={() => borrarNota(modalNota)}
@@ -805,11 +847,12 @@ function FormLicencia({ onGuardar }: { onGuardar: (nombre: string, tipo: 'vacaci
 }
 
 function NotaModal({
-  nota, onClose, onGuardarTexto, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
+  nota, onClose, onGuardarTexto, onCambiarTipo, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
 }: {
   nota: Nota
   onClose: () => void
   onGuardarTexto: (texto: string) => void
+  onCambiarTipo: (tipo: TipoNota) => void
   onPosponer: (nuevaFecha: string) => void
   onRepetir: (tipo: RecurrenciaTipo, cantidad: number, diasHabiles: number) => void
   onBorrar: () => void
@@ -873,8 +916,19 @@ function NotaModal({
           onBlur={() => { if (texto.trim() && texto !== nota.texto) onGuardarTexto(texto.trim()) }}
           rows={5}
           maxLength={500}
-          style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--rule)', resize: 'vertical', marginBottom: 16, fontFamily: 'inherit' }}
+          style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--rule)', resize: 'vertical', marginBottom: 12, fontFamily: 'inherit' }}
         />
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: '#8e91b0', textTransform: 'uppercase', letterSpacing: '.04em' }}>Tipo</span>
+          <select
+            value={nota.tipo ?? 'general'}
+            onChange={e => onCambiarTipo(e.target.value as TipoNota)}
+            style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)', color: colorDeTipo(nota.tipo), fontWeight: 600 }}
+          >
+            {TIPOS_NOTA.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </div>
 
         <div style={{ fontSize: 11, fontWeight: 700, color: '#8e91b0', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
           Archivos adjuntos

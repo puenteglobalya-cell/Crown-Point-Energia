@@ -6,6 +6,8 @@ import { dbError } from '@/lib/api-error'
 
 export const runtime = 'nodejs'
 
+const TIPOS_NOTA_IDS = ['general', 'reunion', 'vencimiento', 'viaje', 'cobro_pago']
+
 export async function GET(req: NextRequest) {
   const { user, permissions } = await getCurrentUserAndRole()
   if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -19,7 +21,7 @@ export async function GET(req: NextRequest) {
   const db = createSupabaseServerAdminClient()
   const { data, error } = await db
     .from('comercial_calendario_notas')
-    .select('id, fecha, texto, hecho, created_at, comercial_calendario_adjuntos(id, file_name, file_size, created_at)')
+    .select('id, fecha, texto, hecho, tipo, created_at, comercial_calendario_adjuntos(id, file_name, file_size, created_at)')
     .gte('fecha', desde)
     .lte('fecha', hasta)
     .order('created_at', { ascending: true })
@@ -37,6 +39,7 @@ export async function POST(req: NextRequest) {
   if (!body) return NextResponse.json({ error: 'JSON inválido' }, { status: 400 })
   const fecha = String(body.fecha ?? '')
   const texto = String(body.texto ?? '').trim()
+  const tipo = TIPOS_NOTA_IDS.includes(body.tipo) ? body.tipo : 'general'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return NextResponse.json({ error: 'Fecha inválida' }, { status: 400 })
   if (!texto) return NextResponse.json({ error: 'Falta el texto' }, { status: 400 })
   if (texto.length > 500) return NextResponse.json({ error: 'El texto no puede superar 500 caracteres' }, { status: 400 })
@@ -44,8 +47,8 @@ export async function POST(req: NextRequest) {
   const db = createSupabaseServerAdminClient()
   const { data, error } = await db
     .from('comercial_calendario_notas')
-    .insert({ fecha, texto, created_by: user.id })
-    .select('id, fecha, texto, hecho, created_at')
+    .insert({ fecha, texto, tipo, created_by: user.id })
+    .select('id, fecha, texto, hecho, tipo, created_at')
     .single()
   if (error) return dbError(error)
 
