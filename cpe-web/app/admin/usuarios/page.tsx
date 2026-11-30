@@ -14,6 +14,12 @@ type BibGrupo = { id: number; slug: string; label: string; orden: number }
 type ReporteOpcion = { id: string; titulo: string; periodo: string; type_id: string | null }
 
 const ROLES = ['viewer', 'uploader', 'admin', 'rrhh', 'accionista', 'finanzas', 'compliance', 'diseno_web'] as const
+
+// Permisos sensibles que se otorgan persona por persona (no por rol) desde
+// la pestaña Acceso -- hoy solo "Accesos Web" de Comercial (contraseñas).
+const SENSITIVE_PERMS = [
+  { key: 'view_accesos', label: 'Ver accesos web (usuarios y contraseñas) de Comercial' },
+]
 const ROLE_LABELS: Record<string, string> = {
   viewer: 'Consulta', uploader: 'Carga', admin: 'Admin', rrhh: 'RRHH', accionista: 'Accionista', finanzas: 'Finanzas', compliance: 'Compliance', diseno_web: 'Diseño Web',
 }
@@ -88,6 +94,29 @@ function EditDrawer({
   // Access state
   const [role,   setRole]   = useState(user.role ?? 'viewer')
   const [activo, setActivo] = useState(user.activo !== false)
+
+  // Permisos individuales (sensibles, por fuera del rol)
+  const [permOverrides, setPermOverrides] = useState<Record<string, boolean>>({})
+  const [permsCargados, setPermsCargados] = useState(false)
+
+  useEffect(() => {
+    let cancelado = false
+    fetch(`/api/admin/usuarios/${user.id}/permisos`).then(async res => {
+      if (!res.ok || cancelado) return
+      setPermOverrides(await res.json())
+      setPermsCargados(true)
+    })
+    return () => { cancelado = true }
+  }, [user.id])
+
+  async function togglePermOverride(permission: string, enabled: boolean) {
+    setPermOverrides(prev => ({ ...prev, [permission]: enabled }))
+    const res = await fetch(`/api/admin/usuarios/${user.id}/permisos`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ permission, enabled }),
+    })
+    if (!res.ok) { flash('Error al actualizar permiso', 'err'); setPermOverrides(prev => ({ ...prev, [permission]: !enabled })) }
+  }
 
   // Biblioteca state
   const [bibSet, setBibSet] = useState<Set<number>>(usuarioGrupos[user.id] ?? new Set())
@@ -289,6 +318,28 @@ function EditDrawer({
             <button className="btn btn-primary" onClick={saveAcceso} disabled={saving} style={{ padding: '10px' }}>
               {saving ? 'Guardando…' : 'Guardar acceso'}
             </button>
+
+            <div style={{ borderTop: '1px solid var(--rule)', paddingTop: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--fg-muted)', marginBottom: 4 }}>
+                Permisos individuales
+              </div>
+              <p style={{ fontSize: 11, color: 'var(--fg-muted)', margin: '0 0 4px' }}>
+                Se otorgan a esta persona puntual, sin importar su rol. Se guardan al tildar.
+              </p>
+              {!permsCargados ? (
+                <p style={{ fontSize: 12, color: 'var(--fg-muted)', fontStyle: 'italic' }}>Cargando…</p>
+              ) : SENSITIVE_PERMS.map(p => (
+                <label key={p.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', background: 'var(--bg-alt)', borderRadius: 8, cursor: 'pointer', fontSize: 12.5 }}>
+                  <input
+                    type="checkbox"
+                    checked={!!permOverrides[p.key]}
+                    onChange={e => togglePermOverride(p.key, e.target.checked)}
+                    style={{ width: 16, height: 16, cursor: 'pointer', flexShrink: 0 }}
+                  />
+                  {p.label}
+                </label>
+              ))}
+            </div>
 
             <div style={{ borderTop: '1px solid var(--rule)', paddingTop: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--fg-muted)', marginBottom: 4 }}>

@@ -43,6 +43,21 @@ export async function getPermissionsForRole(role: UserRole): Promise<Set<Permiss
   }
 }
 
+// Overrides de permisos por usuario individual (ej: ver contraseñas en
+// Accesos Web), por encima de lo que da el rol -- ver SENSITIVE_PERMISSIONS
+// en lib/permissions-config.ts y la pestaña "Acceso" de /admin/usuarios.
+async function applyUserOverrides(userId: string, permissions: Set<Permission>) {
+  try {
+    const { data } = await createSupabaseServerAdminClient()
+      .from('user_permission_overrides').select('permission, enabled').eq('user_id', userId)
+    for (const row of data ?? []) {
+      if (row.enabled) permissions.add(row.permission as Permission)
+      else permissions.delete(row.permission as Permission)
+    }
+  } catch {}
+  return permissions
+}
+
 export async function getCurrentUserAndRole(): Promise<{
   user: User | null
   role: RoleRow | null
@@ -61,6 +76,7 @@ export async function getCurrentUserAndRole(): Promise<{
     const role: RoleRow = { role: 'admin', activo: true }
     const permissions = await getPermissionsForRole('admin')
     ADMIN_LOCKED.forEach(p => permissions.add(p))
+    await applyUserOverrides(user.id, permissions)
     return { user, role, permissions }
   }
 
@@ -76,6 +92,7 @@ export async function getCurrentUserAndRole(): Promise<{
   if (roleRow.role === 'admin') {
     ADMIN_LOCKED.forEach(p => permissions.add(p))
   }
+  if (roleRow.activo) await applyUserOverrides(user.id, permissions)
 
   return { user, role: roleRow, permissions }
 }
