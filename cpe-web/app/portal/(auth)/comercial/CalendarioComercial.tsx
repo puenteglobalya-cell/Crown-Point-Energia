@@ -595,6 +595,8 @@ export default function CalendarioComercial() {
     <div style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 12, overflow: 'visible' }}>
       <style>{`
         .cpe-cal-day { transition: transform .15s ease, box-shadow .15s ease; cursor: default; }
+        .cpe-nota-row input[type="checkbox"]:not(:checked) { opacity: 0; transition: opacity .12s ease; }
+        .cpe-nota-row:hover input[type="checkbox"] { opacity: 1; }
         .cpe-cal-day:hover {
           position: relative;
           z-index: 20;
@@ -658,7 +660,7 @@ export default function CalendarioComercial() {
 
       {/* Leyenda */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', padding: '8px 18px', fontSize: 10.5, color: '#9a9db8', borderBottom: '1px solid var(--rule)', overflowX: 'auto' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><span style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(120,120,130,0.16)', border: '1px solid rgba(120,120,130,0.45)', display: 'inline-block' }} />Finde/feriado</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><span style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(120,120,130,0.35)', border: '1px solid rgba(120,120,130,0.55)', display: 'inline-block' }} />Finde/feriado</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><span style={{ width: 8, height: 8, borderRadius: 2, border: '1.5px solid #2a8a9e', display: 'inline-block' }} />Próx. 7 días</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><span style={{ width: 4, height: 4, borderRadius: '50%', background: '#2a8a9e', opacity: 0.7, display: 'inline-block' }} />Rango</span>
         <span style={{ width: 1, height: 12, background: 'var(--rule)', flexShrink: 0 }} />
@@ -726,13 +728,14 @@ export default function CalendarioComercial() {
             const bg = licenciasHoy.length > 0
               ? `${colorPorNombre(licenciasHoy[0].nombre)}10`
               : (feriado || esFinde ? 'rgba(120,120,130,0.10)' : 'transparent')
+            const tieneContenido = items.length > 0 || !!feriado || licenciasHoy.length > 0
 
             return (
               <div
                 key={iso}
                 className="cpe-cal-day"
                 style={{
-                  minHeight: 112,
+                  minHeight: tieneContenido ? 112 : 64,
                   padding: '9px 9px 11px',
                   borderRight: di < 6 ? '1px solid var(--rule)' : 'none',
                   background: bg,
@@ -789,6 +792,7 @@ export default function CalendarioComercial() {
                     return (
                       <div
                         key={n.id}
+                        className="cpe-nota-row"
                         style={{
                           display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 10.5, lineHeight: 1.35,
                           background: n.hecho ? 'transparent' : `${c}14`,
