@@ -58,19 +58,32 @@ function buildQuartersTable(precios: (number | null)[]): string {
   return rows
 }
 
-function buildResumen(d: DatosComercial): string {
+const PRODUCTO_COLOR: Record<string, string> = { 'Petróleo': '#1b3f6e', 'Agua': '#2a8a9e', 'Servicios': '#d4a84b' }
+
+function buildResumen(d: DatosComercial): { html: string; chartJs: string } {
   const rowsHtml = d.gestiones.map(g => {
     const e27Cell = g.efecto2027 ? fmtUsd(g.efecto2027) : '<span class="mu">—</span>'
     return `<tr data-yac="${esc(g.yacimiento)}" data-prod="${esc(g.producto)}" data-total="${g.total}"><td><a href="#" onclick="goTo('${g.tabKey}');return false" style="color:var(--text-accent);font-weight:500;text-decoration:none">${esc(g.nombre)} <i class="ti ti-arrow-up-right" style="font-size:10px"></i></a></td><td class="mu">${esc(g.yacimiento)}</td><td class="mu">${esc(g.producto)}</td><td class="r">${fmtUsd(g.efecto2026)}</td><td class="r">${e27Cell}</td><td class="r b">${fmtUsd(g.total)}</td></tr>`
   }).join('')
 
-  return `
-<div class="grid3" style="margin-bottom:12px">
+  const ranked = [...d.gestiones].sort((a, b) => b.total - a.total)
+  const top = ranked[0]
+  const narrativa = `Este año el área Comercial llevó adelante ${d.gestiones.length} gestiones: renegoció contratos, cerró nuevos acuerdos de venta y buscó ahorros en la operación. En conjunto, estas gestiones representan un beneficio de ${fmtUsd(d.impactoTotal, 'MM')} para la compañía: ${fmtUsd(d.impacto2026, 'MM')} ya ganados este año y ${fmtUsd(d.impacto2027, 'MM')} más que se esperan el año que viene. La gestión que más valor generó fue "${esc(top?.nombre ?? '')}", con un beneficio de ${fmtUsd(top?.total ?? 0, 'K', 1)}.`
+
+  const html = `
+<p class="intro" style="font-size:17px">${narrativa}</p>
+<div class="grid4" style="margin-bottom:16px">
   <div class="card-l"><div class="lbl">Impacto 2026</div><div class="big" style="font-size:26px">${fmtUsd(d.impacto2026, 'MM')}</div></div>
-  <div class="card-l"><div class="lbl">Impacto 2027</div><div class="big" style="font-size:26px">${fmtUsd(d.impacto2027, 'MM')}</div></div>
+  <div class="card-l"><div class="lbl">Impacto 2027 (proyectado)</div><div class="big" style="font-size:26px">${fmtUsd(d.impacto2027, 'MM')}</div></div>
+  <div class="card"><div class="lbl">Iniciativas</div><div class="big" style="font-size:26px">${d.gestiones.length}</div></div>
   <div style="background:linear-gradient(135deg,#0f2847,#1b3f6e);border-radius:12px;padding:14px 16px;color:white"><div class="lbl" style="color:rgba(255,255,255,.6)">Total consolidado</div><div class="big" style="font-size:26px;color:white">${fmtUsd(d.impactoTotal, 'MM')}</div></div>
 </div>
-<div class="st">Impacto valorizado de gestiones comerciales 2026-2027</div>
+<div class="st">Impacto por iniciativa — de mayor a menor</div>
+<div class="card" style="padding:16px;margin-bottom:12px">
+  <div style="position:relative;height:${Math.max(220, ranked.length * 38)}px"><canvas id="chart-resumen-rank"></canvas></div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Clic en una barra para ver el detalle de esa iniciativa.</div>
+</div>
+<div class="st">Detalle por iniciativa</div>
 <div class="card" style="padding:16px;margin-bottom:12px;overflow-x:auto">
   <table id="tbl-gestiones"><tr>
     <th>Gestión <span class="mu" style="font-weight:400;text-transform:none;letter-spacing:0">(clic en el nombre para ver detalle)</span></th>
@@ -86,9 +99,28 @@ function buildResumen(d: DatosComercial): string {
   </table>
   <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Clic en "Yacimiento", "Producto" o "Total" para ordenar la tabla.</div>
 </div>
-<div class="card" style="padding:14px;font-size:12px;color:var(--text-secondary);line-height:1.6">
+${(d.notaRevision1 || d.notaRevision2) ? `<div class="card" style="padding:14px;font-size:12px;color:var(--text-secondary);line-height:1.6">
   <strong style="color:var(--text-primary)">${esc(d.notaRevision1)}</strong><br>${esc(d.notaRevision2)}
-</div>`
+</div>` : ''}`
+
+  const chartJs = `
+new Chart(document.getElementById('chart-resumen-rank'),{
+  type:'bar',
+  data:{labels:${JSON.stringify(ranked.map(g => g.nombre))},datasets:[{
+    data:${JSON.stringify(ranked.map(g => g.total))},
+    backgroundColor:${JSON.stringify(ranked.map(g => PRODUCTO_COLOR[g.producto] ?? '#1b3f6e'))},
+    borderRadius:4,
+  }]},
+  options:{
+    indexAxis:'y',
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'US$ '+Math.round(c.raw).toLocaleString('es-AR')}}},
+    scales:{x:{ticks:{callback:v=>'$'+(v/1000)+'K',font:{size:13}}},y:{ticks:{font:{size:14}}}},
+    onClick:(evt,els)=>{ if(els.length){ const i=els[0].index; goTo(${JSON.stringify(ranked.map(g => g.tabKey))}[i]); } },
+    onHover:(evt,els)=>{ evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; }
+  }
+});`
+  return { html, chartJs }
 }
 
 function buildBrent(d: DatosComercial): { html: string; chartJs: string } {
@@ -463,14 +495,14 @@ const CSS = `
   --fill-accent:#2a5ba0;--fill-success:#4aad6e;--fill-warning:#d4a84b;--fill-danger:#e05555;
   --radius:6px;--font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--font-mono:'SFMono-Regular',Consolas,monospace;
 }
-body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-primary);font-size:15px}
+body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-primary);font-size:16px}
 .hdr{background:linear-gradient(135deg,var(--navy-d),var(--navy));padding:16px 20px 14px;color:white}
 .hdr-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .logo{width:30px;height:30px;background:var(--navy-l);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500}
 .hdr h1{font-size:20px;font-weight:600}
 .hdr p{font-size:13px;color:rgba(255,255,255,.6);margin-top:2px}
 .tabs{display:flex;flex-wrap:wrap;background:var(--surface-2);border-bottom:0.5px solid var(--border)}
-.tab{flex:0 0 auto;padding:11px 12px;background:none;border:none;border-bottom:2px solid transparent;color:var(--text-secondary);font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:var(--font-sans);transition:.15s}
+.tab{flex:0 0 auto;padding:13px 16px;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-secondary);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:var(--font-sans);transition:.15s}
 .tab.active{border-bottom-color:var(--border-accent);color:var(--text-accent)}
 .tab:hover:not(.active){color:var(--text-primary)}
 .content{padding:16px 18px 48px;display:none}
@@ -481,17 +513,17 @@ body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-p
 .card-r{background:var(--surface-2);border:0.5px solid var(--border);border-left:3px solid var(--border-danger);border-radius:12px;padding:14px 16px}
 .card-a{background:var(--surface-2);border:0.5px solid var(--border);border-left:3px solid var(--border-warning);border-radius:12px;padding:14px 16px}
 .st{font-size:15px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:1px;margin:30px 0 14px;padding:10px 16px;background:#cfe0f7;border-left:5px solid var(--navy);border-radius:0 6px 6px 0;display:block}
-.lbl{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;font-weight:600}
-.mono{font-family:var(--font-mono);font-size:13px;background:var(--surface-1);border:0.5px solid var(--border);border-radius:var(--radius);padding:6px 10px;color:var(--text-primary);margin:8px 0}
-.intro{color:var(--text-secondary);font-size:14px;line-height:1.7;margin-bottom:16px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.big{font-size:24px;font-weight:600;color:var(--text-primary)}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th{text-align:left;padding:7px 8px;color:var(--navy);font-weight:700;font-size:13px;border-bottom:1.5px solid var(--border)}
+.lbl{font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;font-weight:700}
+.mono{font-family:var(--font-mono);font-size:14px;background:var(--surface-1);border:0.5px solid var(--border);border-radius:var(--radius);padding:7px 10px;color:var(--text-primary);margin:8px 0}
+.intro{color:var(--text-primary);font-size:16px;line-height:1.8;margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.big{font-size:27px;font-weight:700;color:var(--text-primary)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;padding:9px 10px;color:var(--navy);font-weight:700;font-size:14.5px;border-bottom:2px solid var(--border)}
 th.r{text-align:right}
-td{padding:7px 8px;border-bottom:0.5px solid var(--border);color:var(--text-primary)}
+td{padding:9px 10px;border-bottom:0.5px solid var(--border);color:var(--text-primary)}
 td.r{text-align:right;font-variant-numeric:tabular-nums}
 tr:last-child td{border-bottom:none}
 .pos{color:var(--text-success);font-weight:500}
@@ -513,13 +545,14 @@ tr:last-child td{border-bottom:none}
 `
 
 export function generarReporteComercialHTML(d: DatosComercial): string {
+  const resumen = buildResumen(d)
   const brent = buildBrent(d)
   const areas = buildAreas(d)
   const planGas = buildPlanGas(d)
   const otros = buildOtrosIngresos(d)
 
   const TABS: TabEntry[] = [
-    { key: 'resumen', label: 'Resumen', icon: 'ti-map-pin', html: buildResumen(d), chartJs: null },
+    { key: 'resumen', label: 'Resumen Ejecutivo', icon: 'ti-map-pin', html: resumen.html, chartJs: resumen.chartJs },
     { key: 'brent', label: 'Precios Brent Mensual', icon: 'ti-chart-line', html: brent.html, chartJs: brent.chartJs },
     { key: 'areas', label: 'Precios por Área', icon: 'ti-building-factory', html: areas.html, chartJs: areas.chartJs },
     { key: 'difet', label: 'Diferencial ET', icon: 'ti-trending-up', html: buildDifET(d), chartJs: null },
@@ -542,7 +575,7 @@ export function generarReporteComercialHTML(d: DatosComercial): string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Crown Point — Modelo Comercial</title>
+<title>Crown Point — Gestión Comercial Anual</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <style>${CSS}</style>
 </head>
@@ -555,8 +588,8 @@ export function generarReporteComercialHTML(d: DatosComercial): string {
     <div class="logo" style="color:white">CP</div>
     <div><div style="font-size:14px;font-weight:500">Crown Point Energía</div><div style="font-size:11px;color:rgba(255,255,255,.5)">Confidencial</div></div>
   </div>
-  <h1 id="hdr-title">Modelo de Comercialización</h1>
-  <p id="hdr-sub">Resumen consolidado</p>
+  <h1 id="hdr-title">Resumen Ejecutivo</h1>
+  <p id="hdr-sub">Gestión Comercial Anual — Informe para Accionistas</p>
 </div>
 
 <div class="tabs">
@@ -602,6 +635,13 @@ function sortGestiones(field){
 }
 
 ${chartBuilders}
+
+// La primera tab ya está activa al cargar (sin pasar por show()), así que su
+// gráfico -- si tiene uno -- se construye acá en vez de esperar un click.
+(function(){
+  const first='${TABS[0].key}';
+  if(CHART_BUILDERS[first]){ CHART_BUILDERS[first](); CHART_BUILT[first]=true; }
+})();
 </script>
 </body>
 </html>
