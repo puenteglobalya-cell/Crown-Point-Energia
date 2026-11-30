@@ -56,7 +56,12 @@ export async function POST(req: NextRequest) {
   const notas = String(body.notas ?? '').trim().slice(0, 1000) || null
   const password = String(body.password ?? '')
   if (password.length > 500) return NextResponse.json({ error: 'Contraseña demasiado larga' }, { status: 400 })
-  const password_enc = password ? encrypt(Buffer.from(password, 'utf8')).toString('base64') : null
+  let password_enc: string | null = null
+  try {
+    password_enc = password ? encrypt(Buffer.from(password, 'utf8')).toString('base64') : null
+  } catch (e) {
+    return NextResponse.json({ error: `No se pudo cifrar la contraseña: ${e instanceof Error ? e.message : 'error desconocido'}` }, { status: 500 })
+  }
 
   const db = createSupabaseServerAdminClient()
   const { count } = await db.from('comercial_accesos').select('id', { count: 'exact', head: true })

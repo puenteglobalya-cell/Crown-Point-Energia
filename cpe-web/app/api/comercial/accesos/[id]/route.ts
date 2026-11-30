@@ -38,7 +38,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (typeof body.notas === 'string') patch.notas = body.notas.trim().slice(0, 1000) || null
   if (typeof body.password === 'string') {
     if (body.password.length > 500) return NextResponse.json({ error: 'Contraseña demasiado larga' }, { status: 400 })
-    patch.password_enc = body.password ? encrypt(Buffer.from(body.password, 'utf8')).toString('base64') : null
+    try {
+      patch.password_enc = body.password ? encrypt(Buffer.from(body.password, 'utf8')).toString('base64') : null
+    } catch (e) {
+      return NextResponse.json({ error: `No se pudo cifrar la contraseña: ${e instanceof Error ? e.message : 'error desconocido'}` }, { status: 500 })
+    }
   }
   if (typeof body.orden === 'number') patch.orden = body.orden
   if (Object.keys(patch).length === 1) return NextResponse.json({ error: 'Nada para actualizar' }, { status: 400 })

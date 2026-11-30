@@ -180,13 +180,39 @@ function FormAcceso({ onGuardar, onCancelar }: {
   const [usuario, setUsuario] = useState('')
   const [password, setPassword] = useState('')
   const [notas, setNotas] = useState('')
+  const [visible, setVisible] = useState(false)
+  const [copiado, setCopiado] = useState(false)
+
+  async function copiarPassword() {
+    try {
+      await navigator.clipboard.writeText(password)
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 1800)
+    } catch {}
+  }
 
   return (
     <div style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 10, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <input value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Título (ej: SAP, CAMMESA, Tango…)" maxLength={150} style={inputStyle} />
       <input value={url} onChange={e => setUrl(e.target.value)} placeholder="URL" style={inputStyle} />
       <input value={usuario} onChange={e => setUsuario(e.target.value)} placeholder="Usuario" style={inputStyle} />
-      <input value={password} onChange={e => setPassword(e.target.value)} placeholder="Contraseña" type="password" style={inputStyle} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <input
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          placeholder="Contraseña"
+          type={visible ? 'text' : 'password'}
+          style={inputStyle}
+        />
+        <button onClick={() => setVisible(v => !v)} className="btn" style={btnMini} title={visible ? 'Ocultar' : 'Mostrar'}>
+          {visible ? '🙈' : '👁'}
+        </button>
+        {password && (
+          <button onClick={copiarPassword} className="btn" style={btnMini}>
+            {copiado ? '✓' : '⧉'}
+          </button>
+        )}
+      </div>
       <textarea value={notas} onChange={e => setNotas(e.target.value)} placeholder="Notas (opcional)" rows={2} style={{ ...inputStyle, resize: 'vertical' }} />
       <div style={{ display: 'flex', gap: 6 }}>
         <button
