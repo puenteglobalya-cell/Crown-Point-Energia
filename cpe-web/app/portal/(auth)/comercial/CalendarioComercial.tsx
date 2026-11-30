@@ -657,17 +657,19 @@ export default function CalendarioComercial() {
       )}
 
       {/* Leyenda */}
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', padding: '10px 18px', fontSize: 11, color: '#8e91b0', borderBottom: '1px solid var(--rule)' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(120,120,130,0.16)', border: '1px solid rgba(120,120,130,0.45)', display: 'inline-block' }} />Fin de semana / feriado</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, border: '2px solid #2a8a9e', display: 'inline-block' }} />Próximos 7 días</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 5, height: 5, borderRadius: '50%', background: '#2a8a9e', opacity: 0.7, display: 'inline-block' }} />Rango seleccionado</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', padding: '8px 18px', fontSize: 10.5, color: '#9a9db8', borderBottom: '1px solid var(--rule)', overflowX: 'auto' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><span style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(120,120,130,0.16)', border: '1px solid rgba(120,120,130,0.45)', display: 'inline-block' }} />Finde/feriado</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><span style={{ width: 8, height: 8, borderRadius: 2, border: '1.5px solid #2a8a9e', display: 'inline-block' }} />Próx. 7 días</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><span style={{ width: 4, height: 4, borderRadius: '50%', background: '#2a8a9e', opacity: 0.7, display: 'inline-block' }} />Rango</span>
+        <span style={{ width: 1, height: 12, background: 'var(--rule)', flexShrink: 0 }} />
         {categorias.map(t => (
-          <span key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 9, height: 9, borderRadius: '50%', background: t.color, display: 'inline-block' }} />
+          <span key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: t.color, display: 'inline-block' }} />
             {t.nombre}
           </span>
         ))}
-        <button onClick={() => setMostrarCategorias(v => !v)} className="btn" style={{ fontSize: 10.5, padding: '3px 9px' }}>
+        <span style={{ flex: 1 }} />
+        <button onClick={() => setMostrarCategorias(v => !v)} className="btn" style={{ fontSize: 10.5, padding: '3px 9px', flexShrink: 0 }}>
           {mostrarCategorias ? 'Cerrar' : '⚙ Categorías'}
         </button>
       </div>
@@ -700,10 +702,10 @@ export default function CalendarioComercial() {
       </div>
 
       {/* Encabezado de días */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', background: 'var(--surface-2, #fafbfe)' }}>
         {DIAS.map(d => (
-          <div key={d} style={{ padding: '8px 6px', fontSize: 10.5, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: '#8e91b0', textAlign: 'center', borderBottom: '1px solid var(--rule)' }}>
-            {d}
+          <div key={d} style={{ padding: '9px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: '#9a9db8', textAlign: 'center', borderBottom: '1px solid var(--rule)' }}>
+            {d.slice(0, 3)}
           </div>
         ))}
       </div>
@@ -730,28 +732,33 @@ export default function CalendarioComercial() {
                 key={iso}
                 className="cpe-cal-day"
                 style={{
-                  minHeight: 120,
-                  padding: '8px 8px 10px',
+                  minHeight: 112,
+                  padding: '9px 9px 11px',
                   borderRight: di < 6 ? '1px solid var(--rule)' : 'none',
                   background: bg,
-                  opacity: esDelMes ? 1 : 0.4,
-                  outline: esProximos7 ? '2px solid #2a8a9e' : 'none',
-                  outlineOffset: -2,
+                  opacity: esDelMes ? 1 : 0.35,
+                  outline: esProximos7 ? '1.5px solid #2a8a9e' : 'none',
+                  outlineOffset: -1,
                   position: 'relative',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 13, fontWeight: esHoy ? 800 : 600, color: esHoy ? '#2a8a9e' : 'var(--fg)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <span style={{
+                      fontSize: 12.5, fontWeight: esHoy ? 800 : 500, color: esHoy ? '#fff' : 'var(--fg)',
+                      background: esHoy ? '#2a8a9e' : 'transparent',
+                      width: esHoy ? 20 : 'auto', height: esHoy ? 20 : 'auto',
+                      borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
                       {dia.getDate()}
                     </span>
                     {esEnRango && (
-                      <span title="Dentro del rango seleccionado" style={{ width: 5, height: 5, borderRadius: '50%', background: '#2a8a9e', display: 'inline-block', opacity: 0.7 }} />
+                      <span title="Dentro del rango seleccionado" style={{ width: 4, height: 4, borderRadius: '50%', background: '#2a8a9e', display: 'inline-block', opacity: 0.6 }} />
                     )}
                   </span>
                   <button
                     onClick={() => { setDraftFecha(iso); setDraftTexto('') }}
-                    style={{ fontSize: 14, lineHeight: 1, background: 'none', border: 'none', color: '#8e91b0', cursor: 'pointer', padding: 2 }}
+                    style={{ fontSize: 13, lineHeight: 1, background: 'none', border: 'none', color: '#c3c5d6', cursor: 'pointer', padding: 2, opacity: 0.8 }}
                     title="Agregar nota"
                   >
                     +
@@ -775,20 +782,29 @@ export default function CalendarioComercial() {
                   </div>
                 )}
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {items.map(n => {
                     const nAdjuntos = n.comercial_calendario_adjuntos?.length ?? 0
+                    const c = colorDeTipo(n.tipo)
                     return (
-                      <div key={n.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 4, fontSize: 11, lineHeight: 1.3, borderLeft: `3px solid ${colorDeTipo(n.tipo)}`, paddingLeft: 4 }}>
+                      <div
+                        key={n.id}
+                        style={{
+                          display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 10.5, lineHeight: 1.35,
+                          background: n.hecho ? 'transparent' : `${c}14`,
+                          borderRadius: 6, padding: '3px 6px 3px 5px',
+                        }}
+                      >
+                        <span style={{ width: 5, height: 5, borderRadius: '50%', background: c, flexShrink: 0, marginTop: 5 }} />
                         <input
                           type="checkbox"
                           checked={n.hecho}
                           onChange={() => toggleHecho(n)}
-                          style={{ marginTop: 2, flexShrink: 0, cursor: 'pointer' }}
+                          style={{ marginTop: 1, flexShrink: 0, cursor: 'pointer', width: 11, height: 11 }}
                         />
                         <span
                           onClick={() => setModalNota(n)}
-                          style={{ flex: 1, textDecoration: n.hecho ? 'line-through' : 'none', color: n.hecho ? '#8e91b0' : 'var(--fg)', wordBreak: 'break-word', cursor: 'pointer' }}
+                          style={{ flex: 1, textDecoration: n.hecho ? 'line-through' : 'none', color: n.hecho ? '#b0b2c4' : 'var(--fg)', wordBreak: 'break-word', cursor: 'pointer' }}
                           title={labelDeTipo(n.tipo)}
                         >
                           {n.hora_inicio && (
@@ -802,7 +818,7 @@ export default function CalendarioComercial() {
                         </span>
                         <button
                           onClick={() => borrarNota(n)}
-                          style={{ background: 'none', border: 'none', color: '#8e91b0', cursor: 'pointer', fontSize: 11, padding: 0, flexShrink: 0 }}
+                          style={{ background: 'none', border: 'none', color: '#b0b2c4', cursor: 'pointer', fontSize: 11, padding: 0, flexShrink: 0, opacity: 0.7 }}
                           title="Borrar"
                         >
                           ×
