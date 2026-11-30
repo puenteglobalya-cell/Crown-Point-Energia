@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   manage_cms:      'Editar contenido de la web (CMS)',
   view_investor:   'Ver sección inversores',
   view_reservas:   'Ver simulador de reservas',
+  view_accesos:    'Ver accesos web (usuarios y contraseñas) de Comercial',
 } as const
 
 export type Permission = keyof typeof PERMISSIONS
@@ -23,7 +24,7 @@ export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as Permission[]
 // no afecta el motor de permisos. Todo permiso nuevo debe entrar en algún
 // grupo acá o queda fuera de la matriz visual (aunque el chequeo funcione igual).
 export const PERMISSION_GROUPS: { titulo: string; permisos: Permission[] }[] = [
-  { titulo: 'Secciones del portal', permisos: ['view_dashboard', 'view_comercial', 'view_investor', 'view_reservas'] },
+  { titulo: 'Secciones del portal', permisos: ['view_dashboard', 'view_comercial', 'view_investor', 'view_reservas', 'view_accesos'] },
   { titulo: 'Reportes',             permisos: ['view_reports', 'view_drafts', 'upload_reports', 'publish_reports', 'delete_reports'] },
   { titulo: 'Contenido web',        permisos: ['manage_cms'] },
   { titulo: 'Administración',       permisos: ['manage_users'] },

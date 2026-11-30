@@ -4,6 +4,7 @@ import Link from 'next/link'
 import ComercialClient from './ComercialClient'
 import CalendarioComercial from './CalendarioComercial'
 import PostItsComercial from './PostItsComercial'
+import AccesosWeb from './AccesosWeb'
 import { MacroWidget } from '../MacroWidget'
 import { getCurrentUserAndRole } from '@/lib/roles'
 
@@ -70,6 +71,7 @@ export default async function ComercialPage() {
   const comercial   = latestPerPeriodo((comercialRes.data   ?? []) as ReporteRow[])
   const seList      = (seRes.data ?? []) as NonNullable<typeof seRes.data>
   const isAdmin     = permissions.has('manage_users')
+  const verAccesos  = permissions.has('view_accesos')
 
   const NAV_ITEMS = [
     { id: 'sec-reportes',    label: 'Reportes' },
@@ -77,6 +79,7 @@ export default async function ComercialPage() {
     { id: 'sec-calendario',  label: 'Calendario' },
     { id: 'sec-fletes',      label: 'Fletes' },
     { id: 'sec-referencia',  label: 'Referencia de Mercado' },
+    ...(verAccesos ? [{ id: 'sec-accesos', label: 'Accesos Web' }] : []),
   ]
 
   return (
@@ -206,6 +209,19 @@ export default async function ComercialPage() {
         </p>
         <ComercialClient seList={seList} isAdmin={isAdmin} />
       </section>
+
+      {/* ── Accesos Web ── */}
+      {verAccesos && (
+        <section id="sec-accesos" style={{ marginTop: 40, scrollMarginTop: 24 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg)', margin: '0 0 4px', fontFamily: 'var(--font-display)' }}>
+            Accesos Web
+          </h2>
+          <p style={{ fontSize: 12, color: '#8e91b0', margin: '0 0 16px' }}>
+            Links, usuarios y contraseñas del equipo comercial — visible solo para quienes tienen este permiso habilitado
+          </p>
+          <AccesosWeb />
+        </section>
+      )}
 
       </div>
     </div>
