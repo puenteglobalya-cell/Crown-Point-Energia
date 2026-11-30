@@ -225,19 +225,25 @@ function buildTransporteTdf(d: DatosComercial): string {
 </div>`
 }
 
-function buildAcuerdoPae(d: DatosComercial): string {
+function buildAcuerdoPaeYpf(d: DatosComercial): string {
   const p = d.acuerdoPae
+  const y = d.ypf
+  const rows = y.tabla.map(row => {
+    const isFinal = row.concepto === 'Precio Final'
+    const fmt = (v: number) => row.esPct ? `${fmtNum(v * 100, 2)}%` : fmtNum(v)
+    return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etNov)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeNov)}</td></tr>`
+  }).join('')
   return `
 <div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-success)">
   <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">${esc(p.texto)}</div>
 </div>
-<div class="grid4" style="margin-bottom:12px">
-  <div class="card"><div class="lbl">Vigencia</div><div style="font-size:14px;font-weight:500">${fmtDate(p.vigenciaDesde)} – ${fmtDate(p.vigenciaHasta)}</div></div>
+<div class="grid4" style="margin-bottom:16px">
+  <div class="card"><div class="lbl">Vigencia PAE</div><div style="font-size:14px;font-weight:500">${fmtDate(p.vigenciaDesde)} – ${fmtDate(p.vigenciaHasta)}</div></div>
   <div class="card"><div class="lbl">Ajuste</div><div class="big">+${fmtNum(p.ajuste)}</div><div style="font-size:12px;color:var(--text-secondary)">us$/bbl</div></div>
   <div class="card"><div class="lbl">Volumen</div><div class="big">${fmtNum(p.m3d, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³/d · ${fmtNum(p.dias, 0)} días · ${fmtNum(p.bbl, 0)} bbl</div></div>
-  <div class="card-g"><div class="lbl">Impacto total</div><div class="big">${fmtUsd(p.usdTotal, 'MM')}</div></div>
+  <div class="card-g"><div class="lbl">Impacto total PAE</div><div class="big">${fmtUsd(p.usdTotal, 'MM')}</div></div>
 </div>
-<div class="card" style="padding:14px">
+<div class="card" style="padding:14px;margin-bottom:16px">
   <div class="lbl" style="margin-bottom:8px">Punteo de entrega</div>
   <div style="font-size:13px;margin-bottom:12px">${esc(p.punteoEntrega)}</div>
   <table><tr><th>Año</th><th class="r">Efecto</th></tr>
@@ -245,31 +251,44 @@ function buildAcuerdoPae(d: DatosComercial): string {
   <tr><td>2027</td><td class="r">${fmtUsd(p.efecto2027)}</td></tr>
   <tr style="background:var(--bg-accent)"><td class="b">Total</td><td class="r b">${fmtUsd(p.usdTotal, 'MM')}</td></tr>
   </table>
+</div>
+<div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-success)">
+  <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Acuerdo de entrega a YPF (${esc(y.referencia)}), vigente ${fmtDate(y.vigenciaDesde)} – ${fmtDate(y.vigenciaHasta)}: ganancia consolidada de ${fmtUsd(y.gananciaConsolidada, 'K', 1)} frente a la venta de referencia PC-KK a PAE.</div>
+</div>
+<div class="grid4" style="margin-bottom:12px">
+  <div class="card"><div class="lbl">Volumen ET-LT-PQ a YPF</div><div class="big">${fmtNum(y.volET, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
+  <div class="card"><div class="lbl">Volumen PC-KK a PAE (ref.)</div><div class="big">${fmtNum(y.volPAE, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
+  <div class="card"><div class="lbl">Ganancia Oct-26</div><div class="big">${fmtUsd(y.gananciaOct, 'K', 1)}</div></div>
+  <div class="card-g"><div class="lbl">Ganancia Nov-26</div><div class="big">${fmtUsd(y.gananciaNov, 'K', 1)}</div></div>
+</div>
+<div class="card" style="padding:14px;overflow-x:auto">
+  <div class="lbl" style="margin-bottom:8px">Fórmula: ${esc(y.formula)}</div>
+  <table><tr><th>Concepto</th><th class="r">ET-LT-PQ Oct</th><th class="r">ET-LT-PQ Nov</th><th class="r">PC-KK (PAE) Oct</th><th class="r">PC-KK (PAE) Nov</th></tr>${rows}
+  </table>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Ganancia consolidada (acumulada Oct+Nov): ${fmtUsd(y.gananciaConsolidada, 'K', 1)}.</div>
 </div>`
 }
 
-function buildYpf(d: DatosComercial): string {
-  const y = d.ypf
-  const rows = y.tabla.map(row => {
-    const isFinal = row.concepto === 'Precio Final'
-    const fmt = (v: number) => row.esPct ? `${fmtNum(v * 100, 2)}%` : fmtNum(v)
-    return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.valorET)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.valorPAE)}</td></tr>`
-  }).join('')
+function buildPilgrim(d: DatosComercial): string {
+  const p = d.pilgrim
+  if (!p) return '<div class="card" style="padding:14px">Sin datos de Pilgrim en este archivo.</div>'
   return `
-<div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-success)">
-  <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Negociación de precio para la venta de petróleo ET-LT-PQ a YPF (noviembre 2026): mejor resultado neto que la venta de referencia en PC-KK a PAE, con una ganancia incremental de ${fmtUsd(y.gananciaConsolidada, 'K', 1)}.</div>
+<div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-warning,var(--bg-accent))">
+  <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px">En evaluación — no es un acuerdo cerrado</div>
+  <div style="font-size:14px;font-weight:500;line-height:1.5">${esc(p.descripcion)}</div>
 </div>
-<div class="grid3" style="margin-bottom:12px">
-  <div class="card"><div class="lbl">Volumen Venta ET-LT-PQ a YPF</div><div class="big">${fmtNum(y.volET, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
-  <div class="card"><div class="lbl">Volumen Venta PC-KK a PAE (ref.)</div><div class="big">${fmtNum(y.volPAE, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
-  <div class="card-g"><div class="lbl">Ganancia neta consolidada</div><div class="big">${fmtUsd(y.gananciaConsolidada, 'K', 1)}</div></div>
+<div class="grid4" style="margin-bottom:12px">
+  <div class="card"><div class="lbl">Volumen estimado</div><div class="big">${fmtNum(p.volM3, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³/mes · ${fmtNum(p.bbl, 0)} bbl</div></div>
+  <div class="card"><div class="lbl">BRENT promedio</div><div class="big">${fmtNum(p.brentPromedio)}</div><div style="font-size:12px;color:var(--text-secondary)">us$/bbl</div></div>
+  <div class="card"><div class="lbl">Precio final estimado</div><div class="big">${fmtNum(p.precioFinal)}</div><div style="font-size:12px;color:var(--text-secondary)">us$/bbl</div></div>
+  <div class="card-g"><div class="lbl">Ganancia neta estimada</div><div class="big">${fmtUsd(p.gananciaNeta, 'K', 1)}</div><div style="font-size:12px;color:var(--text-secondary)">margen ${fmtNum(p.margenPct, 1)}%</div></div>
 </div>
-<div class="card" style="padding:14px;overflow-x:auto">
-  <div class="lbl" style="margin-bottom:8px">${esc(y.referencia)}</div>
-  <table><tr><th>Concepto</th><th class="r">Venta ET-LT-PQ a YPF</th><th class="r">Venta PC-KK a PAE (ref.)</th></tr>${rows}
-  <tr style="background:var(--surface-1)"><td class="b">Ganancia anualizada</td><td class="r b">${fmtUsd(y.gananciaET, 'K', 1)}</td><td class="r b">${fmtUsd(y.gananciaPAE, 'K', 1)}</td></tr>
+<div class="card" style="padding:14px">
+  <table><tr><th>Concepto</th><th class="r">Valor</th></tr>
+  <tr><td>Compra estimada</td><td class="r">${fmtUsd(p.usdCompra, 'K', 1)}</td></tr>
+  <tr><td>Venta estimada</td><td class="r">${fmtUsd(p.usdVentaEstimada, 'K', 1)}</td></tr>
+  <tr style="background:var(--bg-accent)"><td class="b">Ganancia neta</td><td class="r b">${fmtUsd(p.gananciaNeta, 'K', 1)}</td></tr>
   </table>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Ganancia neta consolidada (venta a YPF menos el resultado de referencia de PC-KK a PAE): ${fmtUsd(y.gananciaConsolidada, 'K', 1)}.</div>
 </div>`
 }
 
@@ -500,8 +519,8 @@ export function generarReporteComercialHTML(d: DatosComercial): string {
     { key: 'areas', label: 'Precios por Área', icon: 'ti-building-factory', html: areas.html, chartJs: areas.chartJs },
     { key: 'difet', label: 'Diferencial ET', icon: 'ti-trending-up', html: buildDifET(d), chartJs: null },
     { key: 'transporte-tdf', label: 'Transporte TDF→PCKK', icon: 'ti-truck', html: buildTransporteTdf(d), chartJs: null },
-    { key: 'acuerdo-pae', label: 'Acuerdo PAE', icon: 'ti-file-text', html: buildAcuerdoPae(d), chartJs: null },
-    { key: 'ypf-nov', label: 'Negociación YPF', icon: 'ti-handshake', html: buildYpf(d), chartJs: null },
+    { key: 'acuerdo-pae', label: 'Acuerdo PAE / YPF', icon: 'ti-file-text', html: buildAcuerdoPaeYpf(d), chartJs: null },
+    ...(d.pilgrim ? [{ key: 'pilgrim', label: 'Pilgrim (en evaluación)', icon: 'ti-flask', html: buildPilgrim(d), chartJs: null }] : []),
     { key: 'plangas', label: 'Plan Gas', icon: 'ti-flame', html: planGas.html, chartJs: planGas.chartJs },
     { key: 'ahorrogas', label: 'Ahorro Gas', icon: 'ti-coin', html: buildAhorroGas(d), chartJs: null },
     { key: 'campgas', label: 'Campaña Gas', icon: 'ti-chart-candle', html: buildCampGas(d), chartJs: null },

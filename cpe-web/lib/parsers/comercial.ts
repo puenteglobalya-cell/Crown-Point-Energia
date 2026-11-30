@@ -1,10 +1,11 @@
 import ExcelJS from 'exceljs'
 
 // ---------------------------------------------------------------------------
-// Modelo de Comercialización — parser del Excel consolidado (9 hojas):
-// Resumen, Precios, Gas, Acuerdo PAE PCKK, Alianza_Petrolera  ET-LT-PQ,
+// Modelo de Comercialización — parser del Excel consolidado (10 hojas):
+// Resumen, Precios, Gas, Acuerdos Comerciales (PAE + YPF), Alianza_Petrolera,
 // CGC-Tratamiento de agua, CAPEX  ET-LT-PQ, Petrominera - ET-LT-PQ,
-// Transporte Oil TDF vta PCKK.
+// Transporte Oil TDF vta PCKK, Pilgrim (opcional -- caso de negocio en
+// evaluación, no siempre presente).
 //
 // Todas las lecturas son por celda fija (fila/columna), igual que el resto
 // de los parsers de este proyecto -- si cambia la estructura del Excel, hay
@@ -69,12 +70,29 @@ export interface AcuerdoPAE {
 
 export interface YpfNov {
   referencia: string
+  vigenciaDesde: Date | null
+  vigenciaHasta: Date | null
+  formula: string
   volET: number
   volPAE: number
-  tabla: { concepto: string; valorET: number; valorPAE: number; esPct: boolean }[]
-  gananciaET: number
-  gananciaPAE: number
+  gananciaOct: number
+  gananciaNov: number
   gananciaConsolidada: number
+  precioPromedioOct: number
+  precioPromedioNov: number
+  tabla: { concepto: string; etOct: number; etNov: number; paeOct: number; paeNov: number; esPct: boolean }[]
+}
+
+export interface Pilgrim {
+  descripcion: string
+  volM3: number
+  brentPromedio: number
+  precioFinal: number
+  bbl: number
+  usdCompra: number
+  usdVentaEstimada: number
+  gananciaNeta: number
+  margenPct: number
 }
 
 export interface AlianzaMes { etiqueta: string; actas: number; m3: number; ganancia: number }
@@ -127,6 +145,7 @@ export interface DatosComercial {
   campaniaGas: CampaniaGasRow[]
   acuerdoPae: AcuerdoPAE
   ypf: YpfNov
+  pilgrim: Pilgrim | null
   alianza: { actasTotal: number; m3Total: number; gananciaTotal: number; porMes: AlianzaMes[] }
   cgc: { ingreso2026: number; ingreso2027: number; porMes: CgcMes[] }
   capex: Capex
@@ -174,7 +193,8 @@ function classifyProducto(nombre: string): { producto: string; tabKey: string } 
   if (nl.includes('petrominera')) return { producto: 'Servicios', tabKey: 'otros-ingresos' }
   if (nl.includes('alianza')) return { producto: 'Petróleo', tabKey: 'otros-ingresos' }
   if (nl.includes('pae')) return { producto: 'Petróleo', tabKey: 'acuerdo-pae' }
-  if (nl.includes('ypf')) return { producto: 'Petróleo', tabKey: 'ypf-nov' }
+  if (nl.includes('ypf')) return { producto: 'Petróleo', tabKey: 'acuerdo-pae' }
+  if (nl.includes('pilgrim')) return { producto: 'Petróleo', tabKey: 'pilgrim' }
   if (nl.includes('transporte') && nl.includes('tdf')) return { producto: 'Petróleo', tabKey: 'transporte-tdf' }
   return { producto: 'Petróleo', tabKey: 'resumen' }
 }
@@ -187,20 +207,21 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   const wsResumen = wb.getWorksheet('Resumen')
   const wsPrecios = wb.getWorksheet('Precios')
   const wsGas = wb.getWorksheet('Gas')
-  const wsPae = wb.getWorksheet('Acuerdo PAE PCKK')
-  const wsAlianza = wb.getWorksheet('Alianza_Petrolera  ET-LT-PQ')
+  const wsAcuerdos = wb.getWorksheet('Acuerdos Comerciales') ?? wb.getWorksheet('Acuerdo PAE PCKK')
+  const wsAlianza = wb.getWorksheet('Alianza_Petrolera') ?? wb.getWorksheet('Alianza_Petrolera  ET-LT-PQ')
   const wsCgc = wb.getWorksheet('CGC-Tratamiento de agua')
   const wsCapex = wb.getWorksheet('CAPEX  ET-LT-PQ')
   const wsPetrominera = wb.getWorksheet('Petrominera - ET-LT-PQ')
   const wsTdf = wb.getWorksheet('Transporte Oil TDF vta PCKK')
+  const wsPilgrim = wb.getWorksheet('Pilgrim')
 
-  if (!wsResumen || !wsPrecios || !wsGas || !wsPae || !wsAlianza || !wsCgc || !wsCapex || !wsPetrominera || !wsTdf) {
-    throw new Error('El archivo no tiene el formato esperado. Verificá que sea el Modelo de Comercialización (9 hojas: Resumen, Precios, Gas, Acuerdo PAE PCKK, Alianza_Petrolera ET-LT-PQ, CGC-Tratamiento de agua, CAPEX ET-LT-PQ, Petrominera - ET-LT-PQ, Transporte Oil TDF vta PCKK).')
+  if (!wsResumen || !wsPrecios || !wsGas || !wsAcuerdos || !wsAlianza || !wsCgc || !wsCapex || !wsPetrominera || !wsTdf) {
+    throw new Error('El archivo no tiene el formato esperado. Verificá que sea el Modelo de Comercialización (hojas: Resumen, Precios, Gas, Acuerdos Comerciales, Alianza_Petrolera, CGC-Tratamiento de agua, CAPEX ET-LT-PQ, Petrominera - ET-LT-PQ, Transporte Oil TDF vta PCKK, y opcionalmente Pilgrim).')
   }
 
   // ---------------- RESUMEN ----------------
   const gestiones: Gestion[] = []
-  for (let r = 4; r <= 10; r++) {
+  for (let r = 4; r <= 12; r++) {
     const nombre = str(cellOf(wsResumen, r, 1))
     if (!nombre) continue
     const yac = str(cellOf(wsResumen, r, 3)) || '—'
@@ -215,22 +236,6 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   const impactoTotal = num(cellOf(wsResumen, 17, 6))
   const notaRevision1 = str(cellOf(wsResumen, 20, 1))
   const notaRevision2 = str(cellOf(wsResumen, 21, 1))
-
-  // YPF Nov-26
-  const ypfReferencia = str(cellOf(wsResumen, 24, 1))
-  const volET = num(cellOf(wsResumen, 24, 4))
-  const volPAE = num(cellOf(wsResumen, 24, 7))
-  const conceptosYpf = ['BRENT Promedio Noviembre', 'Dif Escalante promedio', 'Ajuste', 'Precio Neto', 'DDEE', 'IIBB', 'Precio Final']
-  const filasYpf = [26, 27, 28, 29, 30, 31, 32]
-  const tablaYpf = conceptosYpf.map((concepto, i) => ({
-    concepto,
-    valorET: num(cellOf(wsResumen, filasYpf[i], 4)),
-    valorPAE: num(cellOf(wsResumen, filasYpf[i], 7)),
-    esPct: concepto === 'DDEE' || concepto === 'IIBB',
-  })).map(({ concepto, valorET, valorPAE, esPct }) => ({ concepto, valorET, valorPAE, esPct }))
-  const gananciaET = num(cellOf(wsResumen, 35, 5))
-  const gananciaPAE = num(cellOf(wsResumen, 35, 7))
-  const gananciaConsolidada = num(cellOf(wsResumen, 35, 9))
 
   // ---------------- PRECIOS: Brent mensual (filas 3-12) ----------------
   const meses: string[] = []
@@ -332,22 +337,70 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
     })
   }
 
-  // ---------------- ACUERDO PAE PCKK ----------------
-  const paeTexto = str(cellOf(wsPae, 2, 1))
-  const paeVigIni = cellOf(wsPae, 4, 3)
-  const paeVigFin = cellOf(wsPae, 4, 4)
+  // ---------------- ACUERDOS COMERCIALES: renegociación PAE PCKK ----------------
+  const paeTexto = str(cellOf(wsAcuerdos, 2, 2))
+  const paeVigIni = cellOf(wsAcuerdos, 5, 3)
+  const paeVigFin = cellOf(wsAcuerdos, 5, 5)
   const acuerdoPae: AcuerdoPAE = {
     texto: paeTexto,
     vigenciaDesde: paeVigIni instanceof Date ? paeVigIni : null,
     vigenciaHasta: paeVigFin instanceof Date ? paeVigFin : null,
-    punteoEntrega: str(cellOf(wsPae, 5, 3)),
-    m3d: num(cellOf(wsPae, 8, 2)),
-    dias: num(cellOf(wsPae, 8, 3)),
-    bbl: num(cellOf(wsPae, 8, 4)),
-    ajuste: num(cellOf(wsPae, 9, 4)),
-    usdTotal: num(cellOf(wsPae, 10, 4)),
-    efecto2026: num(cellOf(wsPae, 11, 4)),
-    efecto2027: num(cellOf(wsPae, 12, 4)),
+    punteoEntrega: str(cellOf(wsAcuerdos, 8, 3)),
+    m3d: num(cellOf(wsAcuerdos, 11, 2)),
+    dias: num(cellOf(wsAcuerdos, 11, 3)),
+    bbl: num(cellOf(wsAcuerdos, 11, 4)),
+    ajuste: num(cellOf(wsAcuerdos, 12, 4)),
+    usdTotal: num(cellOf(wsAcuerdos, 13, 4)),
+    efecto2026: num(cellOf(wsAcuerdos, 14, 4)),
+    efecto2027: num(cellOf(wsAcuerdos, 15, 4)),
+  }
+
+  // ---------------- ACUERDOS COMERCIALES: acuerdo de entrega YPF ----------------
+  const ypfVigIni = cellOf(wsAcuerdos, 20, 3)
+  const ypfVigFin = cellOf(wsAcuerdos, 20, 5)
+  const conceptosYpf = ['BRENT Promedio', 'Dif Escalante promedio', 'Ajuste', 'Precio Neto', 'DDEE', 'IIBB', 'Precio Final']
+  const filasYpf = [30, 31, 32, 33, 34, 35, 36]
+  const tablaYpf = conceptosYpf.map((concepto, i) => ({
+    concepto,
+    etOct: num(cellOf(wsAcuerdos, filasYpf[i], 4)),
+    etNov: num(cellOf(wsAcuerdos, filasYpf[i], 5)),
+    paeOct: num(cellOf(wsAcuerdos, filasYpf[i], 7)),
+    paeNov: num(cellOf(wsAcuerdos, filasYpf[i], 8)),
+    esPct: concepto === 'DDEE' || concepto === 'IIBB',
+  }))
+  const ypf: YpfNov = {
+    referencia: str(cellOf(wsAcuerdos, 19, 2)),
+    vigenciaDesde: ypfVigIni instanceof Date ? ypfVigIni : null,
+    vigenciaHasta: ypfVigFin instanceof Date ? ypfVigFin : null,
+    formula: str(cellOf(wsAcuerdos, 21, 3)),
+    volET: num(cellOf(wsAcuerdos, 28, 4)),
+    volPAE: num(cellOf(wsAcuerdos, 28, 7)),
+    gananciaOct: num(cellOf(wsAcuerdos, 23, 5)),
+    gananciaNov: num(cellOf(wsAcuerdos, 24, 5)),
+    gananciaConsolidada: num(cellOf(wsAcuerdos, 25, 5)),
+    precioPromedioOct: num(cellOf(wsAcuerdos, 23, 6)),
+    precioPromedioNov: num(cellOf(wsAcuerdos, 24, 6)),
+    tabla: tablaYpf,
+  }
+
+  // ---------------- PILGRIM (caso de negocio en evaluación, opcional) ----------------
+  let pilgrim: Pilgrim | null = null
+  if (wsPilgrim) {
+    const descripcion = [2, 3, 4]
+      .map(r => str(cellOf(wsPilgrim, r, 1)))
+      .filter(Boolean)
+      .join(' ')
+    pilgrim = {
+      descripcion,
+      volM3: num(cellOf(wsPilgrim, 6, 4)),
+      brentPromedio: num(cellOf(wsPilgrim, 8, 5)),
+      precioFinal: num(cellOf(wsPilgrim, 14, 5)),
+      bbl: num(cellOf(wsPilgrim, 17, 4)),
+      usdCompra: num(cellOf(wsPilgrim, 20, 4)),
+      usdVentaEstimada: num(cellOf(wsPilgrim, 20, 5)),
+      gananciaNeta: num(cellOf(wsPilgrim, 21, 5)),
+      margenPct: num(cellOf(wsPilgrim, 21, 6)),
+    }
   }
 
   // ---------------- ALIANZA PETROLERA (agrupado por mes) ----------------
@@ -452,15 +505,8 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
     rclvGasenerVol,
     campaniaGas,
     acuerdoPae,
-    ypf: {
-      referencia: ypfReferencia,
-      volET,
-      volPAE,
-      tabla: tablaYpf,
-      gananciaET,
-      gananciaPAE,
-      gananciaConsolidada,
-    },
+    ypf,
+    pilgrim,
     alianza: { actasTotal, m3Total: m3TotalAlianza, gananciaTotal: gananciaAlianzaTotal, porMes: alianzaPorMes },
     cgc: { ingreso2026: ingreso2026Cgc, ingreso2027: ingreso2027Cgc, porMes: cgcPorMes },
     capex,
