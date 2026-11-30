@@ -153,7 +153,7 @@ new Chart(document.getElementById('chart-brentfull'),{
     {label:'CH/PPC',data:${JSON.stringify(s.chPpc)},borderColor:'#d4a84b',borderWidth:2.5,pointRadius:3,tension:.3},
     {label:'RCLV',data:${JSON.stringify(s.rclv)},borderColor:'#2a8a9e',borderWidth:2.5,pointRadius:3,tension:.3,spanGaps:false},
   ]},
-  options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{ticks:{callback:v=>'$'+v}}}}
+  options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:14,font:{size:13}}}},scales:{y:{ticks:{callback:v=>'$'+v}}}}
 });`
   return { html, chartJs }
 }
@@ -193,7 +193,7 @@ new Chart(document.getElementById('chart-areas'),{
   data:{labels:${JSON.stringify(MESES10)},datasets:[
     ${chartDatasets.map(c => `{label:${JSON.stringify(c.area)},data:${JSON.stringify(c.precios)},borderColor:${JSON.stringify(c.color)},borderWidth:2.5,pointRadius:3,tension:.3,spanGaps:false}`).join(',\n    ')}
   ]},
-  options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}}}
+  options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:14,font:{size:13}}}}}
 });`
   return { html, chartJs }
 }
@@ -297,7 +297,7 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
   <div class="lbl" style="margin-bottom:8px">Fórmula: ${esc(y.formula)}</div>
   <table><tr><th>Concepto</th><th class="r">ET-LT-PQ Oct</th><th class="r">ET-LT-PQ Nov</th><th class="r">PC-KK (PAE) Oct</th><th class="r">PC-KK (PAE) Nov</th></tr>${rows}
   </table>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Ganancia consolidada (acumulada Oct+Nov): ${fmtUsd(y.gananciaConsolidada, 'K', 1)}.</div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Ganancia consolidada (acumulada Oct+Nov): ${fmtUsd(y.gananciaConsolidada, 'K', 1)}. DDEE: derechos de exportación. IIBB: impuesto a los ingresos brutos.</div>
 </div>`
 }
 
@@ -327,7 +327,7 @@ function buildPilgrim(d: DatosComercial): string {
 function buildPlanGas(d: DatosComercial): { html: string; chartJs: string } {
   const rows = d.planGas.map(p => `<tr><td class="b">${esc(p.periodo)}</td><td class="r b">${fmtNum(p.precio)}</td><td class="r">${fmtNum(p.volM3d, 0)}</td><td class="r">~US$ ${fmtNum(p.ingresoK, 0)}K</td></tr>`).join('')
   const html = `
-<p class="intro">Plan Gas ET-LT-PQ · Cammesa vía Gasener (TOP/DOP 83%) · contrato hasta ago-2028.</p>
+<p class="intro">Venta de gas desde ET-LT-PQ a Cammesa a través de Gasener, con un compromiso de entrega del 83%. Contrato vigente hasta agosto de 2028.</p>
 <div class="grid3" style="margin-bottom:12px">
   <div class="card"><div class="lbl">Promedio anual</div><div class="big">${fmtNum(d.planGasPromedioAnual)}</div><div style="font-size:12px;color:var(--text-secondary)">us$/MMBtu</div></div>
   <div class="card"><div class="lbl">Ingreso anual est.</div><div class="big">US$ 4,55MM</div><div style="font-size:12px;color:var(--text-secondary)">713.831 Mbtu/mes</div></div>
@@ -352,7 +352,7 @@ function buildAhorroGas(d: DatosComercial): string {
   const spread = d.ahorroGas[2]?.promPond ?? 0
   const ahorroSpread = spread * 528000
   return `
-<p class="intro">Spread de compra/venta de gas entre PC-KK (compra para generación) y ET (venta sin Cammesa).</p>
+<p class="intro">Diferencia entre lo que pagamos por el gas que compramos en PC-KK (para generar energía) y lo que cobramos por el gas que vendemos desde ET, fuera de Cammesa.</p>
 <div class="grid3" style="margin-bottom:12px">
   <div class="card-r"><div class="lbl">Compra PC-KK (OPEX)</div><div class="big">US$ 1,50MM</div><div style="font-size:12px;color:var(--text-secondary)">528K MCF/año</div></div>
   <div class="card-g"><div class="lbl">Venta ET (sin Cammesa)</div><div class="big">US$ 1,55MM</div><div style="font-size:12px;color:var(--text-secondary)">528K MCF/año</div></div>
@@ -600,6 +600,8 @@ ${tabContents}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
+Chart.defaults.font.size = 13;
+Chart.defaults.font.family = "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif";
 const TITLES=${titles};
 const CHART_BUILDERS={};
 const CHART_BUILT={};
