@@ -387,7 +387,7 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
 <div class="card" style="padding:16px">
   <div style="position:relative;height:220px"><canvas id="chart-alianza"></canvas></div>
 </div>
-<div style="font-size:11px;color:var(--text-muted);margin-top:8px">Las actas de nov-dic 2026 repiten volumen sin fecha de acta real — son una proyección a confirmar, no actas firmadas todavía.</div>
+<div style="font-size:11px;color:var(--text-muted);margin-top:8px;margin-bottom:12px">Las actas de nov-dic 2026 repiten volumen sin fecha de acta real — son una proyección a confirmar, no actas firmadas todavía.</div>
 
 <div class="st">Venta de Agua a CGC</div>
 <p class="intro">Venta de agua a CGC desde PC-KK — reduce el OPEX de inyección de agua. Acuerdo firmado, plazo 5 años (05-may-2026 a 04-may-2031). Caudal operativo desde octubre 2026.</p>
@@ -397,7 +397,7 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   <div class="card-g"><div class="lbl">Ingreso 2026</div><div class="big">${fmtUsd(cgc.ingreso2026, 'K', 1)}</div></div>
   <div class="card-g"><div class="lbl">Ingreso 2027</div><div class="big">${fmtUsd(cgc.ingreso2027, 'K', 1)}</div></div>
 </div>
-<div class="card" style="padding:16px">
+<div class="card" style="padding:16px;margin-bottom:12px">
   <div style="position:relative;height:220px"><canvas id="chart-cgc"></canvas></div>
 </div>
 
@@ -409,7 +409,7 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   <div class="card-r"><div class="lbl">Total mensual</div><div class="big">${fmtUsd(d.capex.totalMensual, '', 0)}</div></div>
   <div class="card-r"><div class="lbl">Total anual</div><div class="big">${fmtUsd(d.capex.totalAnual, 'K', 1)}</div></div>
 </div>
-<div style="font-size:11px;color:var(--text-muted)">Valor mensual constante (US$ ${fmtNum(d.capex.totalMensual, 0)}) × 12 meses = ${fmtUsd(d.capex.totalAnual, 'K', 1)}/año.</div>
+<div style="font-size:11px;color:var(--text-muted);margin-bottom:12px">Valor mensual constante (US$ ${fmtNum(d.capex.totalMensual, 0)}) × 12 meses = ${fmtUsd(d.capex.totalAnual, 'K', 1)}/año.</div>
 
 <div class="st">Petrominera — Comercialización (ET/LT-PQ)</div>
 <p class="intro">Servicio de comercialización y transporte de petróleo — ET/LT-PQ. El fee es fijo (US$ 2.500/mes); el transporte varía mes a mes según volumen real despachado.</p>
@@ -480,7 +480,7 @@ body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-p
 .card-g{background:var(--surface-2);border:0.5px solid var(--border);border-left:3px solid var(--border-success);border-radius:12px;padding:14px 16px}
 .card-r{background:var(--surface-2);border:0.5px solid var(--border);border-left:3px solid var(--border-danger);border-radius:12px;padding:14px 16px}
 .card-a{background:var(--surface-2);border:0.5px solid var(--border);border-left:3px solid var(--border-warning);border-radius:12px;padding:14px 16px}
-.st{font-size:15px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:1px;margin:22px 0 12px;padding:10px 16px;background:#cfe0f7;border-left:5px solid var(--navy);border-radius:0 6px 6px 0;display:block}
+.st{font-size:15px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:1px;margin:30px 0 14px;padding:10px 16px;background:#cfe0f7;border-left:5px solid var(--navy);border-radius:0 6px 6px 0;display:block}
 .lbl{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;font-weight:600}
 .mono{font-family:var(--font-mono);font-size:13px;background:var(--surface-1);border:0.5px solid var(--border);border-radius:var(--radius);padding:6px 10px;color:var(--text-primary);margin:8px 0}
 .intro{color:var(--text-secondary);font-size:14px;line-height:1.7;margin-bottom:16px}
