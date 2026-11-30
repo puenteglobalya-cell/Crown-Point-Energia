@@ -626,6 +626,7 @@ export default function CalendarioComercial() {
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', padding: '10px 18px', fontSize: 11, color: '#8e91b0', borderBottom: '1px solid var(--rule)' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(120,120,130,0.16)', border: '1px solid rgba(120,120,130,0.45)', display: 'inline-block' }} />Fin de semana / feriado</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, border: '2px solid #2a8a9e', display: 'inline-block' }} />Próximos 7 días</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(42,138,158,0.12)', borderTop: '2px solid #2a8a9e', display: 'inline-block' }} />Rango seleccionado</span>
         {categorias.map(t => (
           <span key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             <span style={{ width: 9, height: 9, borderRadius: '50%', background: t.color, display: 'inline-block' }} />
@@ -685,9 +686,10 @@ export default function CalendarioComercial() {
             const esHoy = iso === toIso(hoy)
             const items = notas[iso] ?? []
             const licenciasHoy = licenciasDelDia(iso)
+            const esEnRango = iso >= expDesde && iso <= expHasta
             const bg = licenciasHoy.length > 0
               ? `${colorPorNombre(licenciasHoy[0].nombre)}10`
-              : (feriado || esFinde ? 'rgba(120,120,130,0.10)' : 'transparent')
+              : (feriado || esFinde ? 'rgba(120,120,130,0.10)' : (esEnRango ? 'rgba(42,138,158,0.06)' : 'transparent'))
 
             return (
               <div
@@ -697,6 +699,7 @@ export default function CalendarioComercial() {
                   minHeight: 120,
                   padding: '8px 8px 10px',
                   borderRight: di < 6 ? '1px solid var(--rule)' : 'none',
+                  borderTop: esEnRango ? '3px solid #2a8a9e' : '3px solid transparent',
                   background: bg,
                   opacity: esDelMes ? 1 : 0.4,
                   outline: esProximos7 ? '2px solid #2a8a9e' : 'none',
