@@ -14,6 +14,22 @@ export default function PortalResetPasswordPage() {
   useEffect(() => {
     const supabase = createSupabaseBrowserClient()
 
+    // Un link vencido o ya usado no llega con ?code= -- Supabase redirige acá
+    // con el error en el hash (#error=access_denied&error_code=otp_expired&
+    // error_description=...). Si no se lee esto, la página queda colgada para
+    // siempre en "Verificando token…" sin ningún mensaje.
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const hashError = hashParams.get('error_description') || hashParams.get('error')
+    if (hashError) {
+      setError(
+        hashParams.get('error_code') === 'otp_expired'
+          ? 'El link de reseteo expiró o ya fue usado. Solicitá uno nuevo.'
+          : decodeURIComponent(hashError.replace(/\+/g, ' '))
+      )
+      window.history.replaceState({}, '', '/portal/reset-password')
+      return
+    }
+
     // If Supabase redirected here directly with a PKCE code, exchange it first
     const code = new URLSearchParams(window.location.search).get('code')
     if (code) {
@@ -36,7 +52,19 @@ export default function PortalResetPasswordPage() {
       if (data.session) setReady(true)
     })
 
-    return () => subscription.unsubscribe()
+    // Si después de unos segundos no hay ni error ni sesión (link corrupto,
+    // bloqueado por el navegador, etc.), no dejar "Verificando token…" para
+    // siempre -- avisar que no se pudo validar.
+    const timeout = setTimeout(() => {
+      setReady(prevReady => {
+        if (!prevReady) {
+          setError(prevErr => prevErr || 'No se pudo verificar el link. Probá abrirlo de nuevo desde tu email o pedí uno nuevo.')
+        }
+        return prevReady
+      })
+    }, 8000)
+
+    return () => { subscription.unsubscribe(); clearTimeout(timeout) }
   }, [])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -79,6 +107,15 @@ export default function PortalResetPasswordPage() {
             padding: 16, borderRadius: 'var(--r-md)', fontSize: 14, color: 'var(--cp-green-deep)',
           }}>
             ✓ Contraseña actualizada. Redirigiendo al portal…
+          </div>
+        ) : !ready && error ? (
+          <div>
+            <div style={{ fontSize: 13, color: 'var(--cp-negative)', padding: '10px 14px', background: 'rgba(179,59,46,0.08)', borderRadius: 'var(--r-md)', marginBottom: 16 }}>
+              {error}
+            </div>
+            <a href="/portal/login" className="btn btn-primary" style={{ justifyContent: 'center', display: 'flex', textDecoration: 'none' }}>
+              Volver al login
+            </a>
           </div>
         ) : !ready ? (
           <p style={{ fontSize: 14, color: 'var(--fg-soft)' }}>Verificando token…</p>
