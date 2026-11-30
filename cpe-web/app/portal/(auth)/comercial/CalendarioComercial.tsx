@@ -247,12 +247,18 @@ export default function CalendarioComercial() {
   const rangoDesde = toIso(semanas[0][0])
   const rangoHasta = toIso(semanas[semanas.length - 1][6])
 
-  // Rango editable para exportar / imprimir / compartir -- arranca en el
-  // mes visible pero se puede ajustar a un día, una semana, o cualquier
-  // rango arbitrario sin tener que navegar el calendario.
-  const [expDesde, setExpDesde] = useState(() => `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-01`)
-  const [expHasta, setExpHasta] = useState(() => toIso(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0)))
+  // Rango editable para exportar / imprimir / compartir -- arranca en
+  // "hoy + 30 días" y se puede ajustar a un día, una semana, el mes
+  // visible, o cualquier rango arbitrario sin tener que navegar el calendario.
+  const [expDesde, setExpDesde] = useState(() => toIso(new Date()))
+  const [expHasta, setExpHasta] = useState(() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 30)
+    return toIso(d)
+  })
+  const montadoRef = useRef(false)
   useEffect(() => {
+    if (!montadoRef.current) { montadoRef.current = true; return }
     setExpDesde(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-01`)
     setExpHasta(toIso(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0)))
   }, [cursor])
