@@ -552,7 +552,18 @@ export default function CalendarioComercial() {
   }
 
   return (
-    <div style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 12, overflow: 'hidden' }}>
+    <div style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 12, overflow: 'visible' }}>
+      <style>{`
+        .cpe-cal-day { transition: transform .15s ease, box-shadow .15s ease; cursor: default; }
+        .cpe-cal-day:hover {
+          position: relative;
+          z-index: 20;
+          transform: scale(1.4);
+          box-shadow: 0 14px 34px rgba(0,0,0,0.28);
+          background: var(--surface) !important;
+          border-radius: 8px;
+        }
+      `}</style>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--rule)', flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -675,6 +686,7 @@ export default function CalendarioComercial() {
             return (
               <div
                 key={iso}
+                className="cpe-cal-day"
                 style={{
                   minHeight: 120,
                   padding: '8px 8px 10px',

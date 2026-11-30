@@ -144,12 +144,20 @@ export default function PostItsComercial() {
               <textarea
                 defaultValue={item.texto}
                 onBlur={e => editarTexto(item, e.target.value)}
+                onInput={e => {
+                  const el = e.currentTarget
+                  el.style.height = 'auto'
+                  el.style.height = `${el.scrollHeight}px`
+                }}
+                ref={el => {
+                  if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px` }
+                }}
                 placeholder="Detalle (opcional)…"
                 maxLength={500}
                 rows={2}
                 style={{
                   background: 'transparent', border: 'none', resize: 'none', outline: 'none',
-                  fontSize: 11.5, fontFamily: 'inherit', color: '#2a2410',
+                  fontSize: 11.5, fontFamily: 'inherit', color: '#2a2410', overflow: 'hidden',
                   opacity: item.hecho ? 0.55 : 0.85,
                 }}
               />
