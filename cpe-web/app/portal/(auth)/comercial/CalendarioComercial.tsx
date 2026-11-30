@@ -3,24 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 type Adjunto = { id: string; file_name: string; file_size: number | null; created_at: string }
-type TipoNota = 'general' | 'reunion' | 'vencimiento' | 'viaje' | 'cobro_pago'
+type TipoNota = string
 type Nota = { id: string; fecha: string; texto: string; hecho: boolean; tipo?: TipoNota; created_at: string; comercial_calendario_adjuntos?: Adjunto[] }
 type Licencia = { id: string; nombre: string; tipo: 'vacaciones' | 'licencia'; fecha_desde: string; fecha_hasta: string; notas: string | null }
+type TipoCategoria = { id: string; nombre: string; color: string; orden: number }
 
-// Tipos de tarea con color propio -- para que resalten más en la grilla.
-const TIPOS_NOTA: { id: TipoNota; label: string; color: string }[] = [
-  { id: 'general', label: 'General', color: '#2a8a9e' },
-  { id: 'reunion', label: 'Reunión', color: '#4aad6e' },
-  { id: 'vencimiento', label: 'Vencimiento', color: '#e05555' },
-  { id: 'viaje', label: 'Viaje', color: '#8e6fc9' },
-  { id: 'cobro_pago', label: 'Cobro/Pago', color: '#d4a84b' },
-]
-function colorDeTipo(tipo?: TipoNota) {
-  return TIPOS_NOTA.find(t => t.id === tipo)?.color ?? TIPOS_NOTA[0].color
-}
-function labelDeTipo(tipo?: TipoNota) {
-  return TIPOS_NOTA.find(t => t.id === tipo)?.label ?? TIPOS_NOTA[0].label
-}
+const CATEGORIA_FALLBACK: TipoCategoria = { id: 'general', nombre: 'General', color: '#2a8a9e', orden: 0 }
+const COLORES_SUGERIDOS = ['#2a8a9e', '#4aad6e', '#e05555', '#8e6fc9', '#d4a84b', '#e07b30', '#c0556b', '#3c6e9e']
 
 // Paleta determinística por nombre -- la misma persona siempre sale con el
 // mismo color, sin tener que asignarlo a mano.
@@ -175,6 +164,54 @@ export default function CalendarioComercial() {
   const [flash, setFlash] = useState('')
   const [licencias, setLicencias] = useState<Licencia[]>([])
   const [mostrarFormLicencia, setMostrarFormLicencia] = useState(false)
+  const [categorias, setCategorias] = useState<TipoCategoria[]>([CATEGORIA_FALLBACK])
+  const [mostrarCategorias, setMostrarCategorias] = useState(false)
+
+  function colorDeTipo(tipo?: TipoNota) {
+    return categorias.find(c => c.id === tipo)?.color ?? CATEGORIA_FALLBACK.color
+  }
+  function labelDeTipo(tipo?: TipoNota) {
+    return categorias.find(c => c.id === tipo)?.nombre ?? CATEGORIA_FALLBACK.nombre
+  }
+
+  useEffect(() => {
+    fetch('/api/comercial/calendario/tipos')
+      .then(r => r.ok ? r.json() : [])
+      .then((rows: TipoCategoria[]) => { if (rows.length) setCategorias(rows) })
+      .catch(() => {})
+  }, [])
+
+  async function agregarCategoria(nombre: string, color: string) {
+    const res = await fetch('/api/comercial/calendario/tipos', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ nombre, color }),
+    })
+    if (res.ok) {
+      const nueva = await res.json()
+      setCategorias(prev => [...prev, nueva])
+    } else {
+      const err = await res.json().catch(() => null)
+      setFlash(err?.error ?? 'Error al guardar')
+    }
+    setTimeout(() => setFlash(''), 2500)
+  }
+
+  async function editarCategoria(id: string, patch: { nombre?: string; color?: string }) {
+    setCategorias(prev => prev.map(c => c.id === id ? { ...c, ...patch } : c))
+    await fetch(`/api/comercial/calendario/tipos/${id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {})
+  }
+
+  async function borrarCategoria(id: string) {
+    if (categorias.length <= 1) { setFlash('Debe quedar al menos una categoría'); setTimeout(() => setFlash(''), 2500); return }
+    if (!confirmarBorrado('¿Eliminar esta categoría? Las notas que la usan quedarán con ese color hasta que se les cambie el tipo.')) return
+    setCategorias(prev => prev.filter(c => c.id !== id))
+    await fetch(`/api/comercial/calendario/tipos/${id}`, { method: 'DELETE' }).catch(() => {})
+  }
 
   const hoy = useMemo(() => startOfDay(new Date()), [])
   const en7dias = useMemo(() => {
@@ -570,15 +607,27 @@ export default function CalendarioComercial() {
 
       {/* Leyenda */}
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', padding: '10px 18px', fontSize: 11, color: '#8e91b0', borderBottom: '1px solid var(--rule)' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(224,85,85,0.12)', border: '1px solid rgba(224,85,85,0.4)', display: 'inline-block' }} />Fin de semana / feriado</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(120,120,130,0.16)', border: '1px solid rgba(120,120,130,0.45)', display: 'inline-block' }} />Fin de semana / feriado</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, border: '2px solid #2a8a9e', display: 'inline-block' }} />Próximos 7 días</span>
-        {TIPOS_NOTA.map(t => (
+        {categorias.map(t => (
           <span key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             <span style={{ width: 9, height: 9, borderRadius: '50%', background: t.color, display: 'inline-block' }} />
-            {t.label}
+            {t.nombre}
           </span>
         ))}
+        <button onClick={() => setMostrarCategorias(v => !v)} className="btn" style={{ fontSize: 10.5, padding: '3px 9px' }}>
+          {mostrarCategorias ? 'Cerrar' : '⚙ Categorías'}
+        </button>
       </div>
+
+      {mostrarCategorias && (
+        <GestionCategorias
+          categorias={categorias}
+          onAgregar={agregarCategoria}
+          onEditar={editarCategoria}
+          onBorrar={borrarCategoria}
+        />
+      )}
 
       {/* Licencias / vacaciones */}
       <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--rule)' }}>
@@ -621,7 +670,7 @@ export default function CalendarioComercial() {
             const licenciasHoy = licenciasDelDia(iso)
             const bg = licenciasHoy.length > 0
               ? `${colorPorNombre(licenciasHoy[0].nombre)}10`
-              : (feriado || esFinde ? 'rgba(224,85,85,0.07)' : 'transparent')
+              : (feriado || esFinde ? 'rgba(120,120,130,0.10)' : 'transparent')
 
             return (
               <div
@@ -651,7 +700,7 @@ export default function CalendarioComercial() {
                 </div>
 
                 {feriado && (
-                  <div style={{ fontSize: 9.5, fontWeight: 700, color: '#c0392b', marginBottom: 4, lineHeight: 1.3 }}>
+                  <div style={{ fontSize: 9.5, fontWeight: 700, color: '#6b6b78', marginBottom: 4, lineHeight: 1.3 }}>
                     {feriado}
                   </div>
                 )}
@@ -717,7 +766,7 @@ export default function CalendarioComercial() {
                       onChange={e => setDraftTipoNota(e.target.value as TipoNota)}
                       style={{ fontSize: 10, padding: '2px 4px', borderRadius: 3, border: '1px solid var(--rule)', color: colorDeTipo(draftTipoNota) }}
                     >
-                      {TIPOS_NOTA.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                      {categorias.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
                     </select>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#8e91b0', cursor: 'pointer' }}>
                       <input type="checkbox" checked={draftRepetir} onChange={e => setDraftRepetir(e.target.checked)} />
@@ -783,6 +832,7 @@ export default function CalendarioComercial() {
       {modalNota && (
         <NotaModal
           nota={modalNota}
+          categorias={categorias}
           onClose={() => setModalNota(null)}
           onGuardarTexto={texto => guardarTextoModal(modalNota, texto)}
           onCambiarTipo={tipo => cambiarTipoNota(modalNota, tipo)}
@@ -809,6 +859,66 @@ export default function CalendarioComercial() {
           }}
         />
       )}
+    </div>
+  )
+}
+
+function GestionCategorias({
+  categorias, onAgregar, onEditar, onBorrar,
+}: {
+  categorias: TipoCategoria[]
+  onAgregar: (nombre: string, color: string) => void
+  onEditar: (id: string, patch: { nombre?: string; color?: string }) => void
+  onBorrar: (id: string) => void
+}) {
+  const [nombre, setNombre] = useState('')
+  const [color, setColor] = useState(COLORES_SUGERIDOS[0])
+
+  return (
+    <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--rule)', background: 'var(--surface-2, #fafbfe)' }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: '#8e91b0', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+        Categorías de nota
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+        {categorias.map(c => (
+          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input
+              type="color"
+              value={c.color}
+              onChange={e => onEditar(c.id, { color: e.target.value })}
+              style={{ width: 26, height: 22, padding: 0, border: '1px solid var(--rule)', borderRadius: 4, cursor: 'pointer' }}
+            />
+            <input
+              defaultValue={c.nombre}
+              onBlur={e => { const v = e.target.value.trim(); if (v && v !== c.nombre) onEditar(c.id, { nombre: v }) }}
+              style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)', width: 160 }}
+            />
+            <button onClick={() => onBorrar(c.id)} style={{ background: 'none', border: 'none', color: '#8e91b0', cursor: 'pointer', fontSize: 13 }}>×</button>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <input
+          type="color"
+          value={color}
+          onChange={e => setColor(e.target.value)}
+          style={{ width: 26, height: 22, padding: 0, border: '1px solid var(--rule)', borderRadius: 4, cursor: 'pointer' }}
+        />
+        <input
+          value={nombre}
+          onChange={e => setNombre(e.target.value)}
+          placeholder="Nueva categoría…"
+          maxLength={40}
+          style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)', width: 160 }}
+        />
+        <button
+          disabled={!nombre.trim()}
+          onClick={() => { onAgregar(nombre.trim(), color); setNombre('') }}
+          style={{ fontSize: 11, padding: '4px 10px', borderRadius: 4, border: 'none', background: '#2a8a9e', color: 'white', cursor: 'pointer' }}
+        >
+          + Agregar
+        </button>
+      </div>
     </div>
   )
 }
@@ -847,9 +957,10 @@ function FormLicencia({ onGuardar }: { onGuardar: (nombre: string, tipo: 'vacaci
 }
 
 function NotaModal({
-  nota, onClose, onGuardarTexto, onCambiarTipo, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
+  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
 }: {
   nota: Nota
+  categorias: TipoCategoria[]
   onClose: () => void
   onGuardarTexto: (texto: string) => void
   onCambiarTipo: (tipo: TipoNota) => void
@@ -924,9 +1035,9 @@ function NotaModal({
           <select
             value={nota.tipo ?? 'general'}
             onChange={e => onCambiarTipo(e.target.value as TipoNota)}
-            style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)', color: colorDeTipo(nota.tipo), fontWeight: 600 }}
+            style={{ fontSize: 12, padding: '4px 8px', borderRadius: 4, border: '1px solid var(--rule)', color: categorias.find(c => c.id === nota.tipo)?.color ?? categorias[0]?.color, fontWeight: 600 }}
           >
-            {TIPOS_NOTA.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+            {categorias.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
           </select>
         </div>
 

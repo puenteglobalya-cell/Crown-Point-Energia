@@ -6,7 +6,7 @@ import { dbError } from '@/lib/api-error'
 
 export const runtime = 'nodejs'
 
-const TIPOS_NOTA_IDS = ['general', 'reunion', 'vencimiento', 'viaje', 'cobro_pago']
+const TIPO_ID_RE = /^[a-z0-9_]{1,40}$/
 
 export async function GET(req: NextRequest) {
   const { user, permissions } = await getCurrentUserAndRole()
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   if (!body) return NextResponse.json({ error: 'JSON inválido' }, { status: 400 })
   const fecha = String(body.fecha ?? '')
   const texto = String(body.texto ?? '').trim()
-  const tipo = TIPOS_NOTA_IDS.includes(body.tipo) ? body.tipo : 'general'
+  const tipo = typeof body.tipo === 'string' && TIPO_ID_RE.test(body.tipo) ? body.tipo : 'general'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return NextResponse.json({ error: 'Fecha inválida' }, { status: 400 })
   if (!texto) return NextResponse.json({ error: 'Falta el texto' }, { status: 400 })
   if (texto.length > 500) return NextResponse.json({ error: 'El texto no puede superar 500 caracteres' }, { status: 400 })
