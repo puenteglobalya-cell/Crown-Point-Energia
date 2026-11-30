@@ -93,6 +93,13 @@ export interface Pilgrim {
   usdVentaEstimada: number
   gananciaNeta: number
   margenPct: number
+  // Componentes de la fórmula de precio (Brent-independientes), para poder
+  // armar un análisis de sensibilidad: precioFinal = (brent + difEscalante +
+  // ajuste) * ddee / iibb
+  difEscalante: number
+  ajuste: number
+  ddee: number
+  iibb: number
 }
 
 export interface AlianzaMes { etiqueta: string; actas: number; m3: number; ganancia: number }
@@ -399,6 +406,10 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
       usdVentaEstimada: num(cellOf(wsPilgrim, 20, 5)),
       gananciaNeta: num(cellOf(wsPilgrim, 21, 5)),
       margenPct: num(cellOf(wsPilgrim, 21, 6)),
+      difEscalante: num(cellOf(wsPilgrim, 9, 5)),
+      ajuste: num(cellOf(wsPilgrim, 10, 5)),
+      ddee: num(cellOf(wsPilgrim, 12, 5)),
+      iibb: num(cellOf(wsPilgrim, 13, 5)),
     }
   }
 

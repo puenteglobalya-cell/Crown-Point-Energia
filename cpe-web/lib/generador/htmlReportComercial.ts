@@ -158,35 +158,85 @@ new Chart(document.getElementById('chart-brentfull'),{
   return { html, chartJs }
 }
 
+// Promedio por trimestre (grupos fijos de 3 meses sobre los 10 meses
+// enero-octubre) de una serie de precios -- usado para pivotear la tabla
+// de Precios por Área: mismos cortes de trimestre para todas las columnas,
+// cada columna promedia solo los meses en que tiene datos.
+function quarterAverages(precios: (number | null)[]): { avg: number | null; meses: string; partial: boolean }[] {
+  const out: { avg: number | null; meses: string; partial: boolean }[] = []
+  for (let i = 0; i < MESES10.length; i += 3) {
+    const slice = precios.slice(i, i + 3)
+    const idxs: number[] = []
+    const vals: number[] = []
+    slice.forEach((v, k) => { if (v !== null) { vals.push(v); idxs.push(i + k) } })
+    const mesesTotal = Math.min(3, MESES10.length - i)
+    out.push({
+      avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+      meses: idxs.map(idx => MESES10[idx]).join(', '),
+      partial: vals.length > 0 && vals.length < mesesTotal,
+    })
+  }
+  return out
+}
+
 function buildAreas(d: DatosComercial): { html: string; chartJs: string } {
   const colors: Record<string, string> = { 'ET/LT-PQ': '#4aad6e', 'PC-KK': '#2a5ba0', RCLV: '#2a8a9e', 'CH/PPCO': '#d4a84b' }
-  const octNota = `En octubre cae tanto el precio (pasa de tarifa de invierno a tarifa de verano, más baja) como el volumen disponible para la venta — ref. hoja Gas, col. m³/d disponible.`
   const chartDatasets: { area: string; precios: (number | null)[]; color: string }[] = []
-  let cardsHtml = ''
+
+  type Columna = { label: string; precios: (number | null)[]; formula: string; nota?: string }
+  const petroleoCols: Columna[] = []
+  const gasCols: Columna[] = []
+
   for (const area of d.areas as AreaPrecio[]) {
     const petro = area.productos[0]
-    const badge = area.area === 'RCLV' ? ' <span style="background:#fde2e2;color:#c0392b;font-size:9px;padding:1px 6px;border-radius:3px;font-weight:600">FINALIZÓ EN AGOSTO</span>' : ''
     chartDatasets.push({ area: area.area, precios: petro.precios, color: colors[area.area] ?? '#1b3f6e' })
-    let prodRows = ''
-    for (const prod of area.productos) {
-      const octNoteHtml = area.area === 'ET/LT-PQ' && (prod.nombre === 'Gas — Plan Gas' || prod.nombre === 'Gas — Sin Cammesa')
-        ? `<div style="font-size:11px;color:var(--text-muted);margin-top:8px">${octNota}</div>`
-        : ''
-      prodRows += `<div class="card" style="margin-bottom:10px">
-        <div style="font-size:13px;font-weight:500;margin-bottom:6px">${esc(prod.nombre)}</div>
-        <table><tr><th>Período</th><th class="r">Precio prom.</th><th>Meses</th><th class="r">Var.</th></tr>${buildQuartersTable(prod.precios)}</table>
-        <div class="mono" style="margin-top:10px">Fórmula vigente: ${esc(prod.formula)}</div>
-        ${octNoteHtml}
-      </div>`
+    const label = area.area === 'RCLV' ? `${area.area} (*)` : area.area
+    petroleoCols.push({ label, precios: petro.precios, formula: petro.formula })
+    for (const prod of area.productos.slice(1)) {
+      const octNota = area.area === 'ET/LT-PQ'
+        ? 'En octubre cae tanto el precio (pasa de tarifa de invierno a tarifa de verano, más baja) como el volumen disponible para la venta.'
+        : undefined
+      gasCols.push({ label: `${area.area} · ${prod.nombre.replace(/^Gas — /, '')}`, precios: prod.precios, formula: prod.formula, nota: octNota })
     }
-    cardsHtml += `<div class="st">${esc(area.area)}${badge}</div>${prodRows}`
   }
+
+  function tablaPivot(cols: Columna[]): string {
+    const quarterLabels = ['Q1 2026', 'Q2 2026', 'Q3 2026', 'Q4 2026']
+    const colQuarters = cols.map(c => quarterAverages(c.precios))
+    const mesesPorFila = quarterAverages(cols[0]?.precios ?? []).map(q => q.meses)
+    let rows = ''
+    for (let qi = 0; qi < quarterLabels.length; qi++) {
+      const anyData = colQuarters.some(cq => cq[qi]?.avg !== null)
+      if (!anyData) continue
+      const isLast = qi === quarterLabels.length - 1
+      const cells = colQuarters.map(cq => {
+        const q = cq[qi]
+        if (!q || q.avg === null) return `<td class="r mu">—</td>`
+        return `<td class="r${isLast ? ' b' : ''}">${fmtNum(q.avg)}${q.partial ? ' <span class="mu" style="font-size:11px">(parcial)</span>' : ''}</td>`
+      }).join('')
+      rows += `<tr${isLast ? ' style="background:var(--bg-accent)"' : ''}><td${isLast ? ' class="b"' : ''}>${quarterLabels[qi]}</td>${cells}</tr>`
+    }
+    const header = cols.map(c => `<th class="r">${esc(c.label)}</th>`).join('')
+    const mesesFootnote = mesesPorFila.filter(Boolean).map((m, i) => `${quarterLabels[i]}: ${m}`).join(' · ')
+    const formulas = cols.map(c => `<div style="margin-bottom:6px"><strong>${esc(c.label)}</strong>: ${esc(c.formula)}${c.nota ? ` — ${esc(c.nota)}` : ''}</div>`).join('')
+    return `
+<div class="card" style="padding:16px;margin-bottom:8px;overflow-x:auto">
+  <table><tr><th>Período</th>${header}</tr>${rows}</table>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">${esc(mesesFootnote)}</div>
+</div>
+<div class="mono" style="margin-bottom:16px">${formulas}</div>`
+  }
+
   const html = `
-<p class="intro">Precio neto por área y producto, enero–octubre 2026 (RCLV solo hasta agosto).</p>
+<p class="intro">Precio neto por yacimiento, enero–octubre 2026 (RCLV solo hasta agosto).</p>
 <div class="card" style="padding:16px;margin-bottom:16px">
   <div style="position:relative;height:240px"><canvas id="chart-areas"></canvas></div>
 </div>
-${cardsHtml}`
+<div class="st">Petróleo — precio promedio por trimestre y yacimiento</div>
+${tablaPivot(petroleoCols)}
+<div class="st">Gas — precio promedio por trimestre y yacimiento</div>
+${tablaPivot(gasCols)}
+<div style="font-size:11px;color:var(--text-muted);margin-top:-8px;margin-bottom:12px">(*) RCLV finalizó operaciones en agosto 2026.</div>`
   const chartJs = `
 new Chart(document.getElementById('chart-areas'),{
   type:'line',
@@ -239,8 +289,9 @@ function buildTransporteTdf(d: DatosComercial): string {
     `<tr><td${cls.includes('b-row') ? ' class="b"' : ''}>${label}</td>${vals.map(v => `<td class="r${cls}">${fmtNum(v, v === t.volumenM3 ? 2 : 0)}</td>`).join('')}</tr>`
   return `
 <p class="intro">Simulación de escenarios — transporte de crudo liviano remanente de TDF a PC-KK (~812 m³, 27 camiones, ~1.300 km) para tratarlo y venderlo como calidad Cañadón Seco.</p>
+<p style="font-size:12px;color:var(--text-muted);margin-top:-8px;margin-bottom:12px">Los tres escenarios son simulaciones alternativas según el precio del petróleo — ninguno es una proyección ni es más probable que los otros.</p>
 <div class="card" style="padding:16px;overflow-x:auto">
-  <table><tr><th>Concepto</th><th class="r">Brent ${fmtNum(t.brent[0], 0)}</th><th class="r">Brent ${fmtNum(t.brent[1], 0)}</th><th class="r">Brent ${fmtNum(t.brent[2], 0)}</th></tr>
+  <table><tr><th>Concepto</th><th class="r">Escenario Brent ${fmtNum(t.brent[0], 0)}</th><th class="r">Escenario Brent ${fmtNum(t.brent[1], 0)}</th><th class="r">Escenario Brent ${fmtNum(t.brent[2], 0)}</th></tr>
   <tr><td class="b">ICE Brent (us$/bbl)</td><td class="r b">${fmtNum(t.brent[0], 0)}</td><td class="r b">${fmtNum(t.brent[1], 0)}</td><td class="r b">${fmtNum(t.brent[2], 0)}</td></tr>
   <tr><td>Descuento mix Escalante</td>${t.descuentoMix.map(v => `<td class="r">${fmtNum(v)}</td>`).join('')}</tr>
   <tr><td>Export parity</td>${t.exportParity.map(v => `<td class="r">${fmtNum(v)}</td>`).join('')}</tr>
@@ -266,6 +317,8 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
     return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etNov)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeNov)}</td></tr>`
   }).join('')
   return `
+<p class="intro">Dos acuerdos distintos, cada uno con su propio volumen, fórmula de precio y resultado — se muestran por separado.</p>
+<div class="st">Acuerdo PAE — renegociación del contrato anual</div>
 <div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-success)">
   <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">${esc(p.texto)}</div>
 </div>
@@ -284,6 +337,7 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
   <tr style="background:var(--bg-accent)"><td class="b">Total</td><td class="r b">${fmtUsd(p.usdTotal, 'MM')}</td></tr>
   </table>
 </div>
+<div class="st">Acuerdo YPF — entrega de petróleo ET-LT-PQ</div>
 <div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-success)">
   <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Acuerdo de entrega a YPF (${esc(y.referencia)}), vigente ${fmtDate(y.vigenciaDesde)} – ${fmtDate(y.vigenciaHasta)}: ganancia consolidada de ${fmtUsd(y.gananciaConsolidada, 'K', 1)} frente a la venta de referencia PC-KK a PAE.</div>
 </div>
@@ -304,6 +358,18 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
 function buildPilgrim(d: DatosComercial): string {
   const p = d.pilgrim
   if (!p) return '<div class="card" style="padding:14px">Sin datos de Pilgrim en este archivo.</div>'
+
+  const centro = 89
+  const deltas = [-5, -2.5, 0, 2.5, 5]
+  const sensRows = deltas.map(delta => {
+    const brent = centro + delta
+    const precioFinal = (brent + p.difEscalante + p.ajuste) * p.ddee / p.iibb
+    const usdVenta = precioFinal * p.bbl
+    const ganancia = usdVenta - p.usdCompra
+    const esCentro = delta === 0
+    return `<tr${esCentro ? ' style="background:var(--bg-accent)"' : ''}><td${esCentro ? ' class="b"' : ''}>${fmtNum(brent, 1)}${esCentro ? ' <span class="mu" style="font-size:11px">(base)</span>' : ''}</td><td class="r${esCentro ? ' b' : ''}">${fmtNum(precioFinal)}</td><td class="r${esCentro ? ' b' : ''}">${fmtUsd(ganancia, 'K', 1)}</td></tr>`
+  }).join('')
+
   return `
 <div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-warning,var(--bg-accent))">
   <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px">Precio de compra cerrado (sujeto a calidad del crudo) — en curso: coordinación operativa</div>
@@ -321,6 +387,12 @@ function buildPilgrim(d: DatosComercial): string {
   <tr><td>Venta estimada</td><td class="r">${fmtUsd(p.usdVentaEstimada, 'K', 1)}</td></tr>
   <tr style="background:var(--bg-accent)"><td class="b">Ganancia neta</td><td class="r b">${fmtUsd(p.gananciaNeta, 'K', 1)}</td></tr>
   </table>
+</div>
+<div class="st">Sensibilidad — ganancia según precio del petróleo</div>
+<p class="intro">El precio final de venta depende del Brent. Esta tabla muestra cómo cambiaría la ganancia si el Brent promedio de venta sube o baja respecto de los ${fmtNum(centro, 0)} us$/bbl tomados como base.</p>
+<div class="card" style="padding:14px">
+  <table><tr><th>Brent (us$/bbl)</th><th class="r">Precio final (us$/bbl)</th><th class="r">Ganancia neta</th></tr>${sensRows}</table>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">La compra ya está cerrada a precio fijo (US$ ${fmtNum(p.usdCompra / 1000, 0)}K) — lo que varía con el Brent es el precio de venta.</div>
 </div>`
 }
 
@@ -408,8 +480,10 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   const petroTransporteTotal = petro.porMes.reduce((s, m) => s + m.transporteUsd, 0)
 
   const html = `
-<p class="intro">Gestiones comerciales de apoyo — Alianza Petrolera, venta de agua a CGC, CAPEX y Petrominera. Ver el detalle valorizado consolidado en la solapa Resumen.</p>
-<div class="st">Alianza Petrolera — Compra/venta gasolina El Tordillo</div>
+<p class="intro">Cuatro gestiones de apoyo, cada una independiente. El detalle valorizado consolidado está en la solapa Resumen Ejecutivo.</p>
+
+<div class="card" style="padding:4px 20px 20px;margin-bottom:20px;border:1.5px solid var(--border-strong)">
+<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">Alianza Petrolera — Compra/venta gasolina El Tordillo</div>
 <p class="intro">Compra/venta de gasolina El Tordillo con Alianza Petrolera — agrupado por mes de entrega (actas con la misma fecha se consolidan).</p>
 <div class="grid3" style="margin-bottom:12px">
   <div style="text-align:center" class="card"><div class="lbl">Actas</div><div style="font-size:22px;font-weight:500">${fmtNum(a.actasTotal, 0)}</div></div>
@@ -419,9 +493,11 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
 <div class="card" style="padding:16px">
   <div style="position:relative;height:220px"><canvas id="chart-alianza"></canvas></div>
 </div>
-<div style="font-size:11px;color:var(--text-muted);margin-top:8px;margin-bottom:12px">Las actas de nov-dic 2026 repiten volumen sin fecha de acta real — son una proyección a confirmar, no actas firmadas todavía.</div>
+<div style="font-size:11px;color:var(--text-muted);margin-top:8px">Las actas de nov-dic 2026 repiten volumen sin fecha de acta real — son una proyección a confirmar, no actas firmadas todavía.</div>
+</div>
 
-<div class="st">Venta de Agua a CGC</div>
+<div class="card" style="padding:4px 20px 20px;margin-bottom:20px;border:1.5px solid var(--border-strong)">
+<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">Venta de Agua a CGC</div>
 <p class="intro">Venta de agua a CGC desde PC-KK — reduce el OPEX de inyección de agua. Acuerdo firmado, plazo 5 años (05-may-2026 a 04-may-2031). Caudal operativo desde octubre 2026.</p>
 <div class="grid4" style="margin-bottom:12px">
   <div class="card"><div class="lbl">Precio</div><div class="big">2,01</div><div style="font-size:12px;color:var(--text-secondary)">us$/m³ + IVA</div></div>
@@ -429,11 +505,13 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   <div class="card-g"><div class="lbl">Ingreso 2026</div><div class="big">${fmtUsd(cgc.ingreso2026, 'K', 1)}</div></div>
   <div class="card-g"><div class="lbl">Ingreso 2027</div><div class="big">${fmtUsd(cgc.ingreso2027, 'K', 1)}</div></div>
 </div>
-<div class="card" style="padding:16px;margin-bottom:12px">
+<div class="card" style="padding:16px">
   <div style="position:relative;height:220px"><canvas id="chart-cgc"></canvas></div>
 </div>
+</div>
 
-<div class="st">CAPEX — Mantenimiento y Transporte (ET/LT-PQ)</div>
+<div class="card" style="padding:4px 20px 20px;margin-bottom:20px;border:1.5px solid var(--border-strong)">
+<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">CAPEX — Mantenimiento y Transporte (ET/LT-PQ)</div>
 <p class="intro">Servicio de transporte de petróleo y mantenimiento de oleoducto — ET/LT-PQ. Costo mensual constante durante todo 2026.</p>
 <div class="grid4" style="margin-bottom:12px">
   <div class="card"><div class="lbl">Mantenimiento</div><div class="big">${fmtUsd(d.capex.mantenimiento, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">us$/mes</div></div>
@@ -441,9 +519,11 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   <div class="card-r"><div class="lbl">Total mensual</div><div class="big">${fmtUsd(d.capex.totalMensual, '', 0)}</div></div>
   <div class="card-r"><div class="lbl">Total anual</div><div class="big">${fmtUsd(d.capex.totalAnual, 'K', 1)}</div></div>
 </div>
-<div style="font-size:11px;color:var(--text-muted);margin-bottom:12px">Valor mensual constante (US$ ${fmtNum(d.capex.totalMensual, 0)}) × 12 meses = ${fmtUsd(d.capex.totalAnual, 'K', 1)}/año.</div>
+<div style="font-size:11px;color:var(--text-muted)">Valor mensual constante (US$ ${fmtNum(d.capex.totalMensual, 0)}) × 12 meses = ${fmtUsd(d.capex.totalAnual, 'K', 1)}/año.</div>
+</div>
 
-<div class="st">Petrominera — Comercialización (ET/LT-PQ)</div>
+<div class="card" style="padding:4px 20px 20px;margin-bottom:12px;border:1.5px solid var(--border-strong)">
+<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">Petrominera — Comercialización (ET/LT-PQ)</div>
 <p class="intro">Servicio de comercialización y transporte de petróleo — ET/LT-PQ. El fee es fijo (US$ 2.500/mes); el transporte varía mes a mes según volumen real despachado.</p>
 <div class="grid3" style="margin-bottom:12px">
   <div class="card"><div class="lbl">Fee mensual</div><div class="big">US$ 2.500</div></div>
@@ -457,6 +537,7 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   <table><tr><th>Mes</th><th class="r">Fee</th><th class="r">Vol. (m³)</th><th class="r">Transporte</th><th class="r">Total</th></tr>${petroRows}
   <tr style="background:var(--navy);color:white"><td class="b" style="color:white">TOTAL</td><td class="r b" style="color:white">${fmtUsd(petroFeeTotal, '', 0)}</td><td class="r b" style="color:white">${fmtNum(petroVolTotal, 0)}</td><td class="r b" style="color:white">${fmtUsd(petroTransporteTotal, '', 0)}</td><td class="r b" style="color:white">${fmtUsd(petro.totalAnual, 'K', 1)}</td></tr>
   </table>
+</div>
 </div>`
 
   const chartJs = `
@@ -555,7 +636,6 @@ export function generarReporteComercialHTML(d: DatosComercial): string {
     { key: 'resumen', label: 'Resumen Ejecutivo', icon: 'ti-map-pin', html: resumen.html, chartJs: resumen.chartJs },
     { key: 'brent', label: 'Precios Brent Mensual', icon: 'ti-chart-line', html: brent.html, chartJs: brent.chartJs },
     { key: 'areas', label: 'Precios por Área', icon: 'ti-building-factory', html: areas.html, chartJs: areas.chartJs },
-    { key: 'difet', label: 'Diferencial ET', icon: 'ti-trending-up', html: buildDifET(d), chartJs: null },
     { key: 'transporte-tdf', label: 'Transporte TDF→PCKK', icon: 'ti-truck', html: buildTransporteTdf(d), chartJs: null },
     { key: 'acuerdo-pae', label: 'Acuerdo PAE / YPF', icon: 'ti-file-text', html: buildAcuerdoPaeYpf(d), chartJs: null },
     ...(d.pilgrim ? [{ key: 'pilgrim', label: 'Pilgrim (en evaluación)', icon: 'ti-flask', html: buildPilgrim(d), chartJs: null }] : []),
