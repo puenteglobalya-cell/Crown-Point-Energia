@@ -186,6 +186,7 @@ function MacroCard({
   const mN      = valid[valid.length - 1]?.[valueKey] ?? 0
   const diff    = mN - m1
   const m1Label = valid[0]?.label ?? ''
+  const promedio = valid.length ? valid.reduce((s, p) => s + p[valueKey], 0) / valid.length : 0
   const rc      = resolveCSSVar(color)
 
   return (
@@ -206,6 +207,9 @@ function MacroCard({
           </div>
           <div className={`macro-card__delta ${diff >= 0 ? 'macro-card__delta--pos' : 'macro-card__delta--neg'}`}>
             {diff >= 0 ? '+' : ''}{diff.toFixed(decimals)} vs M+12
+          </div>
+          <div className="macro-card__avg" style={{ fontSize: 11, color: 'var(--fg-muted,#8e91b0)', marginTop: 4 }}>
+            Prom. 12 meses: <strong style={{ color: rc }}>{promedio.toFixed(decimals)}</strong> {yLabel}
           </div>
         </div>
         {note && <div className="macro-card__note">{note}</div>}
