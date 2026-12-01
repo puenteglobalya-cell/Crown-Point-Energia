@@ -360,6 +360,7 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
   ${rows}
   </table>
   <div style="font-size:11px;color:var(--text-muted);margin-top:8px">"Venta a YPF" = precio real que cobramos por el petróleo ET-LT-PQ. "Precio de mercado" = precio de referencia PC-KK a PAE, usado como comparación. Diferencia total (Oct+Nov): ${fmtUsd(y.gananciaConsolidada, 'K', 1)}. DDEE: derechos de exportación. IIBB: impuesto a los ingresos brutos.</div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:4px">En octubre el precio por barril coincide entre ambas columnas (misma fórmula ese mes) — la "Diferencia a favor" de octubre no sale de esta tabla de precio unitario, sino del cálculo consolidado del archivo origen (pondera volúmenes y otros factores). En noviembre sí cambia también el precio.</div>
 </div>`
 }
 
