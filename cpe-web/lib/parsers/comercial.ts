@@ -181,6 +181,16 @@ function str(v: unknown): string {
   return v === null || v === undefined ? '' : String(v)
 }
 
+// Textos libres del Excel a veces traen doble espacio o typos sueltos (ej.
+// "anua" en vez de "anual") -- limpieza cosmética solo para mostrar, no
+// altera el dato original en ningún otro lado.
+function limpiarTexto(s: string): string {
+  return s
+    .replace(/\banua\b/gi, 'anual')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
 function cellOf(ws: ExcelJS.Worksheet, row: number, col: number): unknown {
   const raw = ws.getCell(row, col).value
   if (raw === null || raw === undefined) return null
@@ -228,7 +238,7 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   // ---------------- RESUMEN ----------------
   const gestiones: Gestion[] = []
   for (let r = 4; r <= 12; r++) {
-    const nombre = str(cellOf(wsResumen, r, 1))
+    const nombre = limpiarTexto(str(cellOf(wsResumen, r, 1)))
     if (!nombre) continue
     const yac = str(cellOf(wsResumen, r, 3)) || '—'
     const e26 = numOrNull(cellOf(wsResumen, r, 4))
@@ -344,7 +354,7 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   }
 
   // ---------------- ACUERDOS COMERCIALES: renegociación PAE PCKK ----------------
-  const paeTexto = str(cellOf(wsAcuerdos, 2, 2))
+  const paeTexto = limpiarTexto(str(cellOf(wsAcuerdos, 2, 2)))
   const paeVigIni = cellOf(wsAcuerdos, 5, 3)
   const paeVigFin = cellOf(wsAcuerdos, 5, 5)
   const acuerdoPae: AcuerdoPAE = {

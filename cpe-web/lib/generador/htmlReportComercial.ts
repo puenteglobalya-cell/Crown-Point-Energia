@@ -58,7 +58,7 @@ function buildQuartersTable(precios: (number | null)[]): string {
   return rows
 }
 
-const PRODUCTO_COLOR: Record<string, string> = { 'Petróleo': '#1b3f6e', 'Agua': '#2a8a9e', 'Servicios': '#d4a84b' }
+const PRODUCTO_COLOR: Record<string, string> = { 'Petróleo': '#1A2B4C', 'Agua': '#4E7EC4', 'Servicios': '#A37F2C' }
 
 function buildResumen(d: DatosComercial): { html: string; chartJs: string } {
   const rowsHtml = d.gestiones.map(g => {
@@ -76,7 +76,7 @@ function buildResumen(d: DatosComercial): { html: string; chartJs: string } {
   <div class="card-l"><div class="lbl">Impacto 2026</div><div class="big" style="font-size:26px">${fmtUsd(d.impacto2026, 'MM')}</div></div>
   <div class="card-l"><div class="lbl">Impacto 2027 (proyectado)</div><div class="big" style="font-size:26px">${fmtUsd(d.impacto2027, 'MM')}</div></div>
   <div class="card"><div class="lbl">Iniciativas</div><div class="big" style="font-size:26px">${d.gestiones.length}</div></div>
-  <div style="background:linear-gradient(135deg,#0f2847,#1b3f6e);border-radius:12px;padding:14px 16px;color:white"><div class="lbl" style="color:rgba(255,255,255,.6)">Total consolidado</div><div class="big" style="font-size:26px;color:white">${fmtUsd(d.impactoTotal, 'MM')}</div></div>
+  <div style="background:linear-gradient(135deg,#0F1E38,#1A2B4C);border-radius:12px;padding:14px 16px;color:white"><div class="lbl" style="color:rgba(255,255,255,.6)">Total consolidado</div><div class="big" style="font-size:26px;color:white">${fmtUsd(d.impactoTotal, 'MM')}</div></div>
 </div>
 <div class="st">Impacto por iniciativa — de mayor a menor</div>
 <div class="card" style="padding:16px;margin-bottom:12px">
@@ -108,7 +108,7 @@ new Chart(document.getElementById('chart-resumen-rank'),{
   type:'bar',
   data:{labels:${JSON.stringify(ranked.map(g => g.nombre))},datasets:[{
     data:${JSON.stringify(ranked.map(g => g.total))},
-    backgroundColor:${JSON.stringify(ranked.map(g => PRODUCTO_COLOR[g.producto] ?? '#1b3f6e'))},
+    backgroundColor:${JSON.stringify(ranked.map(g => PRODUCTO_COLOR[g.producto] ?? '#1A2B4C'))},
     borderRadius:4,
   }]},
   options:{
@@ -135,11 +135,11 @@ function buildBrent(d: DatosComercial): { html: string; chartJs: string } {
 </div>
 <div class="card" style="padding:16px;margin-bottom:12px;overflow-x:auto">
   <table><tr><th></th>${header}</tr>
-  ${rowsFor(s.iceBrent, '#c0392b', 'ICE Brent')}
-  ${rowsFor(s.etLtPq, '#2d7a4a', 'ET/LT-PQ')}
-  ${rowsFor(s.pcKk, '#1b3f6e', 'PC-KK')}
-  ${rowsFor(s.chPpc, '#9a6c10', 'CH/PPC')}
-  ${rowsFor(s.rclv, '#1f6e7a', 'RCLV (*)')}
+  ${rowsFor(s.iceBrent, '#B33B2E', 'ICE Brent')}
+  ${rowsFor(s.etLtPq, '#2C7A5B', 'ET/LT-PQ')}
+  ${rowsFor(s.pcKk, '#1A2B4C', 'PC-KK')}
+  ${rowsFor(s.chPpc, '#A37F2C', 'CH/PPC')}
+  ${rowsFor(s.rclv, '#4E7EC4', 'RCLV (*)')}
   </table>
   <div style="font-size:11px;color:var(--text-muted);margin-top:8px">(*) RCLV finalizó operaciones en agosto 2026.</div>
 </div>`
@@ -147,11 +147,11 @@ function buildBrent(d: DatosComercial): { html: string; chartJs: string } {
 new Chart(document.getElementById('chart-brentfull'),{
   type:'line',
   data:{labels:${JSON.stringify(s.meses)},datasets:[
-    {label:'ICE Brent',data:${JSON.stringify(s.iceBrent)},borderColor:'#e05555',borderWidth:2.5,pointRadius:3,tension:.3},
-    {label:'ET/LT-PQ',data:${JSON.stringify(s.etLtPq)},borderColor:'#4aad6e',borderWidth:2.5,pointRadius:3,tension:.3},
-    {label:'PC-KK',data:${JSON.stringify(s.pcKk)},borderColor:'#2a5ba0',borderWidth:2.5,pointRadius:3,tension:.3},
-    {label:'CH/PPC',data:${JSON.stringify(s.chPpc)},borderColor:'#d4a84b',borderWidth:2.5,pointRadius:3,tension:.3},
-    {label:'RCLV',data:${JSON.stringify(s.rclv)},borderColor:'#2a8a9e',borderWidth:2.5,pointRadius:3,tension:.3,spanGaps:false},
+    {label:'ICE Brent',data:${JSON.stringify(s.iceBrent)},borderColor:'#B33B2E',borderWidth:2.5,pointRadius:3,tension:.3},
+    {label:'ET/LT-PQ',data:${JSON.stringify(s.etLtPq)},borderColor:'#5C8700',borderWidth:2.5,pointRadius:3,tension:.3},
+    {label:'PC-KK',data:${JSON.stringify(s.pcKk)},borderColor:'#1A2B4C',borderWidth:2.5,pointRadius:3,tension:.3},
+    {label:'CH/PPC',data:${JSON.stringify(s.chPpc)},borderColor:'#A37F2C',borderWidth:2.5,pointRadius:3,tension:.3},
+    {label:'RCLV',data:${JSON.stringify(s.rclv)},borderColor:'#4E7EC4',borderWidth:2.5,pointRadius:3,tension:.3,spanGaps:false},
   ]},
   options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:14,font:{size:13}}}},scales:{y:{ticks:{callback:v=>'$'+v}}}}
 });`
@@ -180,7 +180,7 @@ function quarterAverages(precios: (number | null)[]): { avg: number | null; mese
 }
 
 function buildAreas(d: DatosComercial): { html: string; chartJs: string } {
-  const colors: Record<string, string> = { 'ET/LT-PQ': '#4aad6e', 'PC-KK': '#2a5ba0', RCLV: '#2a8a9e', 'CH/PPCO': '#d4a84b' }
+  const colors: Record<string, string> = { 'ET/LT-PQ': '#5C8700', 'PC-KK': '#1A2B4C', RCLV: '#4E7EC4', 'CH/PPCO': '#A37F2C' }
   const chartDatasets: { area: string; precios: (number | null)[]; color: string }[] = []
 
   type Columna = { label: string; precios: (number | null)[]; formula: string; nota?: string }
@@ -189,7 +189,7 @@ function buildAreas(d: DatosComercial): { html: string; chartJs: string } {
 
   for (const area of d.areas as AreaPrecio[]) {
     const petro = area.productos[0]
-    chartDatasets.push({ area: area.area, precios: petro.precios, color: colors[area.area] ?? '#1b3f6e' })
+    chartDatasets.push({ area: area.area, precios: petro.precios, color: colors[area.area] ?? '#1A2B4C' })
     const label = area.area === 'RCLV' ? `${area.area} (*)` : area.area
     petroleoCols.push({ label, precios: petro.precios, formula: petro.formula })
     for (const prod of area.productos.slice(1)) {
@@ -423,7 +423,7 @@ function buildPlanGas(d: DatosComercial): { html: string; chartJs: string } {
   const chartJs = `
 new Chart(document.getElementById('chart-plangas'),{
   type:'bar',
-  data:{labels:${JSON.stringify(d.planGas.map(p => p.periodo))},datasets:[{label:'Precio us$/MMBtu',data:${JSON.stringify(d.planGas.map(p => p.precio))},backgroundColor:'#d4a84b',borderRadius:4}]},
+  data:{labels:${JSON.stringify(d.planGas.map(p => p.periodo))},datasets:[{label:'Precio us$/MMBtu',data:${JSON.stringify(d.planGas.map(p => p.precio))},backgroundColor:'#A37F2C',borderRadius:4}]},
   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
 });`
   return { html, chartJs }
@@ -437,7 +437,7 @@ function buildAhorroGas(d: DatosComercial): string {
 <div class="grid3" style="margin-bottom:12px">
   <div class="card-r"><div class="lbl">Compra PC-KK (OPEX)</div><div class="big">US$ 1,50MM</div><div style="font-size:12px;color:var(--text-secondary)">528K MCF/año</div></div>
   <div class="card-g"><div class="lbl">Venta ET (sin Cammesa)</div><div class="big">US$ 1,55MM</div><div style="font-size:12px;color:var(--text-secondary)">528K MCF/año</div></div>
-  <div style="background:linear-gradient(135deg,#0f2847,#1b3f6e);border-radius:12px;padding:14px 16px;color:white"><div class="lbl" style="color:rgba(255,255,255,.6)">Ahorro por spread compra/venta</div><div class="big" style="color:white">~${fmtUsd(ahorroSpread, 'K', 1)}/año</div></div>
+  <div style="background:linear-gradient(135deg,#0F1E38,#1A2B4C);border-radius:12px;padding:14px 16px;color:white"><div class="lbl" style="color:rgba(255,255,255,.6)">Ahorro por spread compra/venta</div><div class="big" style="color:white">~${fmtUsd(ahorroSpread, 'K', 1)}/año</div></div>
 </div>
 <div class="card" style="padding:14px;overflow-x:auto">
   <table><tr><th>Concepto</th><th class="r">Prom. pond.</th><th class="r">Volumen anual</th><th class="r">Total anual</th></tr>
@@ -552,19 +552,19 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   const chartJs = `
 new Chart(document.getElementById('chart-alianza'),{
   type:'bar',
-  data:{labels:${JSON.stringify(chartMonths)},datasets:[{label:'Ganancia (US$)',data:${JSON.stringify(chartGan)},backgroundColor:${JSON.stringify(chartGan.map(g => (g >= 0 ? '#4aad6e' : '#e05555')))},borderRadius:4}]},
+  data:{labels:${JSON.stringify(chartMonths)},datasets:[{label:'Ganancia (US$)',data:${JSON.stringify(chartGan)},backgroundColor:${JSON.stringify(chartGan.map(g => (g >= 0 ? '#5C8700' : '#B33B2E')))},borderRadius:4}]},
   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
 });
 
 new Chart(document.getElementById('chart-cgc'),{
   type:'bar',
-  data:{labels:${JSON.stringify(cgcLabels)},datasets:[{label:'Ingreso (US$)',data:${JSON.stringify(cgcValues)},backgroundColor:'#2a5ba0',borderRadius:3}]},
+  data:{labels:${JSON.stringify(cgcLabels)},datasets:[{label:'Ingreso (US$)',data:${JSON.stringify(cgcValues)},backgroundColor:'#4E7EC4',borderRadius:3}]},
   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
 });
 
 new Chart(document.getElementById('chart-petrominera'),{
   type:'bar',
-  data:{labels:${JSON.stringify(petro.porMes.map(m => m.etiqueta))},datasets:[{label:'Total mensual (US$)',data:${JSON.stringify(petro.porMes.map(m => Math.round(m.total * 100) / 100))},backgroundColor:'#1b3f6e',borderRadius:3}]},
+  data:{labels:${JSON.stringify(petro.porMes.map(m => m.etiqueta))},datasets:[{label:'Total mensual (US$)',data:${JSON.stringify(petro.porMes.map(m => Math.round(m.total * 100) / 100))},backgroundColor:'#1A2B4C',borderRadius:3}]},
   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
 });`
   return { html, chartJs }
@@ -573,16 +573,17 @@ new Chart(document.getElementById('chart-petrominera'),{
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --navy:#1b3f6e;--navy-l:#2a5ba0;--navy-d:#0f2847;
-  --green:#4aad6e;--gold:#d4a84b;--red:#e05555;--teal:#2a8a9e;
-  --surface-0:#f1f4f9;--surface-1:#e8edf4;--surface-2:#ffffff;
-  --text-primary:#1a2235;--text-secondary:#3b4d6b;--text-muted:#8494a7;
-  --border:rgba(27,63,110,0.12);--border-strong:rgba(27,63,110,0.25);
-  --border-accent:#2a5ba0;--border-success:#4aad6e;--border-danger:#e05555;--border-warning:#d4a84b;
-  --bg-accent:rgba(42,91,160,0.08);--bg-success:rgba(74,173,110,0.10);
-  --bg-danger:rgba(224,85,85,0.08);--bg-warning:rgba(212,168,75,0.10);
-  --text-accent:#1b3f6e;--text-success:#2d7a4a;--text-danger:#c0392b;--text-warning:#9a6c10;
-  --fill-accent:#2a5ba0;--fill-success:#4aad6e;--fill-warning:#d4a84b;--fill-danger:#e05555;
+  /* Paleta de marca Crown Point Energía (styles/tokens.css) */
+  --navy:#1A2B4C;--navy-l:#4E7EC4;--navy-d:#0F1E38;
+  --green:#5C8700;--gold:#A37F2C;--red:#B33B2E;--teal:#4E7EC4;
+  --surface-0:#FAFAF6;--surface-1:#F1ECDF;--surface-2:#ffffff;
+  --text-primary:#14172E;--text-secondary:#2A2E50;--text-muted:#8488A8;
+  --border:rgba(26,43,76,0.12);--border-strong:rgba(26,43,76,0.25);
+  --border-accent:#4E7EC4;--border-success:#5C8700;--border-danger:#B33B2E;--border-warning:#A37F2C;
+  --bg-accent:rgba(78,126,196,0.08);--bg-success:rgba(92,135,0,0.10);
+  --bg-danger:rgba(179,59,46,0.08);--bg-warning:rgba(163,127,44,0.10);
+  --text-accent:#1A2B4C;--text-success:#2C7A5B;--text-danger:#B33B2E;--text-warning:#A37F2C;
+  --fill-accent:#4E7EC4;--fill-success:#5C8700;--fill-warning:#A37F2C;--fill-danger:#B33B2E;
   --radius:6px;--font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--font-mono:'SFMono-Regular',Consolas,monospace;
 }
 body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-primary);font-size:16px}
@@ -626,7 +627,7 @@ tr:last-child td{border-bottom:none}
 .print-btn{position:fixed;bottom:20px;right:20px;background:var(--navy);color:white;border:none;border-radius:8px;padding:10px 18px;font-size:13px;font-weight:500;cursor:pointer;font-family:var(--font-sans);display:flex;align-items:center;gap:8px;box-shadow:0 4px 12px rgba(27,63,110,0.3);z-index:999}
 @media print{
   .tabs{display:none}
-  .hdr{background:#1b3f6e!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .hdr{background:#1A2B4C!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .content{display:block!important;padding:12px 18px}
   .print-btn{display:none}
   body{background:white}
