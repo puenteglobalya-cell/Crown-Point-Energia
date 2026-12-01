@@ -76,10 +76,11 @@ export interface YpfMesCalculo {
   aporteET: number
   aportePAE: number
   ganancia: number
-  // Fila por concepto -- "mercado" es la fórmula unificada de referencia
-  // ((BRENT-2,5)*Export Parity), aplicada por igual a ambas áreas ese mes;
-  // "propiaET"/"propiaPAE" es la fórmula histórica propia de cada área.
-  tabla: { concepto: string; mercado: number; propiaET: number; propiaPAE: number; esPct: boolean }[]
+  // Fila por concepto -- "ypf" es la fórmula cerrada con YPF
+  // ((BRENT-2,5)*Export Parity), la misma para ambas áreas ese mes;
+  // "mercadoET"/"mercadoPAE" es el precio de mercado (fórmula histórica
+  // propia de cada área) usado como referencia de comparación.
+  tabla: { concepto: string; ypf: number; mercadoET: number; mercadoPAE: number; esPct: boolean }[]
 }
 
 export interface YpfNov {
@@ -389,9 +390,10 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   // ---------------- ACUERDOS COMERCIALES: acuerdo de entrega YPF ----------------
   // Cada mes ("Ver cálculo de YPF precio <mes>") es un bloque independiente
   // con su propio Brent y volúmenes -- no son dos columnas de un mismo
-  // bloque. Columna D/G ("mercado"): fórmula unificada (BRENT-2,5)*Export
-  // Parity, igual para ambas áreas ese mes. Columna E ("propia ET") / H
-  // ("propia PAE"): fórmula histórica propia de cada área ese mes.
+  // bloque. Columna D/G ("ypf"): fórmula cerrada con YPF (BRENT-2,5)*Export
+  // Parity, igual para ambas áreas ese mes. Columna E ("mercado ET") / H
+  // ("mercado PAE"): precio de mercado (fórmula histórica propia de cada
+  // área) usado como referencia de comparación ese mes.
   const ypfVigIni = cellOf(wsAcuerdos, 20, 3)
   const ypfVigFin = cellOf(wsAcuerdos, 20, 5)
   const conceptosYpf = ['BRENT Promedio', 'Dif Escalante promedio', 'Ajuste', 'Precio Neto', 'DDEE', 'IIBB', 'Precio Final']
@@ -401,9 +403,9 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
     const filasConcepto = Array.from({ length: 7 }, (_, i) => filaEncabezado + 2 + i)
     const tabla = conceptosYpf.map((concepto, i) => ({
       concepto,
-      mercado: num(cellOf(wsA, filasConcepto[i], 4)),
-      propiaET: num(cellOf(wsA, filasConcepto[i], 5)),
-      propiaPAE: num(cellOf(wsA, filasConcepto[i], 8)),
+      ypf: num(cellOf(wsA, filasConcepto[i], 4)),
+      mercadoET: num(cellOf(wsA, filasConcepto[i], 5)),
+      mercadoPAE: num(cellOf(wsA, filasConcepto[i], 8)),
       esPct: concepto === 'DDEE' || concepto === 'IIBB',
     }))
     return {

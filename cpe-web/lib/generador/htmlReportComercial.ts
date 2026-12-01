@@ -326,7 +326,7 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
     const rows = mes.tabla.map(row => {
       const isFinal = row.concepto === 'Precio Final'
       const fmt = (v: number) => row.esPct ? `${fmtNum(v * 100, 2)}%` : fmtNum(v)
-      return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.mercado)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.propiaET)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.propiaPAE)}</td></tr>`
+      return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.mercadoET)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.mercadoPAE)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.ypf)}</td></tr>`
     }).join('')
     return `
 <div class="card" style="padding:16px;margin-bottom:16px;overflow-x:auto">
@@ -334,8 +334,8 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
     <span style="font-size:14px;font-weight:700;color:var(--navy)">${esc(mes.etiqueta)}</span>
     <span style="font-size:12px;color:var(--text-secondary)">Brent de referencia ese mes: ${fmtNum(mes.brentPromedio)} us$/bbl · ${fmtNum(mes.volET, 0)} m³ a YPF · ${fmtNum(mes.volPAE, 0)} m³ de referencia</span>
   </div>
-  <table><tr><th>Concepto</th><th class="r">Fórmula de mercado (unificada)</th><th class="r">ET-LT-PQ — fórmula propia</th><th class="r">PC-KK (PAE) — fórmula propia</th></tr>${rows}</table>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Aporte ET-LT-PQ (fórmula propia vs. mercado): ${fmtUsd(mes.aporteET, 'K', 1)}. Aporte PC-KK/PAE (fórmula propia vs. mercado): ${fmtUsd(mes.aportePAE, 'K', 1)}. Neto del mes: ${fmtUsd(mes.ganancia, 'K', 1)}.</div>
+  <table><tr><th>Concepto</th><th class="r">Precio de mercado — ET-LT-PQ</th><th class="r">Precio de mercado — PC-KK (PAE)</th><th class="r">Acuerdo YPF (cerrado)</th></tr>${rows}</table>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Aporte ET-LT-PQ (acuerdo YPF vs. mercado): ${fmtUsd(mes.aporteET, 'K', 1)}. Aporte PC-KK/PAE (acuerdo YPF vs. mercado): ${fmtUsd(mes.aportePAE, 'K', 1)}. Neto del mes: ${fmtUsd(mes.ganancia, 'K', 1)}.</div>
 </div>`
   }).join('')
 
@@ -360,8 +360,8 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
   <tr style="background:var(--bg-accent)"><td class="b">Total</td><td class="r b">${fmtUsd(p.usdTotal, 'MM')}</td></tr>
   </table>
 </div>
-<div class="st">Acuerdo YPF — fórmula propia de cada área vs. precio de mercado</div>
-<p class="intro">Cada mes es un cálculo independiente, con su propio Brent de referencia y sus propios volúmenes. En cada mes se compara, para cada área, lo que cobramos con su fórmula propia contra lo que hubiéramos cobrado con la fórmula de mercado unificada (la misma fórmula del acuerdo YPF, (BRENT − 2,5) × Export Parity, aplicada por igual a los dos volúmenes como referencia).</p>
+<div class="st">Acuerdo YPF — precio de mercado vs. acuerdo cerrado</div>
+<p class="intro">Cada mes es un cálculo independiente, con su propio Brent de referencia y sus propios volúmenes. En cada mes se compara, para cada área, lo que hubiéramos cobrado al precio de mercado (fórmula histórica propia de cada área) contra lo que cobramos con el acuerdo cerrado con YPF ((BRENT − 2,5) × Export Parity, la misma fórmula aplicada a los dos volúmenes).</p>
 <div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-success)">
   <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Entre octubre y noviembre de 2026, el resultado neto de este acuerdo fue ${fmtUsd(y.gananciaConsolidada, 'K', 1)} a favor.</div>
 </div>
