@@ -60,15 +60,21 @@ function buildQuartersTable(precios: (number | null)[]): string {
 
 const PRODUCTO_COLOR: Record<string, string> = { 'Petróleo': '#1A2B4C', 'Agua': '#4E7EC4', 'Servicios': '#A37F2C' }
 
+const esNuevaActividad = (nombre: string) => /agua|cgc|pilgrim/i.test(nombre)
+
 function buildResumen(d: DatosComercial): { html: string; chartJs: string } {
   const rowsHtml = d.gestiones.map(g => {
     const e27Cell = g.efecto2027 ? fmtUsd(g.efecto2027) : '<span class="mu">—</span>'
-    return `<tr data-yac="${esc(g.yacimiento)}" data-prod="${esc(g.producto)}" data-total="${g.total}"><td><a href="#" onclick="goTo('${g.tabKey}');return false" style="color:var(--text-accent);font-weight:500;text-decoration:none">${esc(g.nombre)} <i class="ti ti-arrow-up-right" style="font-size:10px"></i></a></td><td class="mu">${esc(g.yacimiento)}</td><td class="mu">${esc(g.producto)}</td><td class="r">${fmtUsd(g.efecto2026)}</td><td class="r">${e27Cell}</td><td class="r b">${fmtUsd(g.total)}</td></tr>`
+    const badgeNueva = esNuevaActividad(g.nombre)
+      ? ' <span style="background:var(--bg-success);color:var(--text-success);font-size:9px;padding:1px 6px;border-radius:3px;font-weight:600">NUEVA ACTIVIDAD</span>'
+      : ''
+    return `<tr data-yac="${esc(g.yacimiento)}" data-prod="${esc(g.producto)}" data-total="${g.total}"><td><a href="#" onclick="goTo('${g.tabKey}');return false" style="color:var(--text-accent);font-weight:500;text-decoration:none">${esc(g.nombre)} <i class="ti ti-arrow-up-right" style="font-size:10px"></i></a>${badgeNueva}</td><td class="mu">${esc(g.yacimiento)}</td><td class="mu">${esc(g.producto)}</td><td class="r">${fmtUsd(g.efecto2026)}</td><td class="r">${e27Cell}</td><td class="r b">${fmtUsd(g.total)}</td></tr>`
   }).join('')
 
   const ranked = [...d.gestiones].sort((a, b) => b.total - a.total)
   const top = ranked[0]
-  const narrativa = `Este año el área Comercial llevó adelante ${d.gestiones.length} gestiones: renegoció contratos, cerró nuevos acuerdos de venta y buscó ahorros en la operación. En conjunto, estas gestiones representan un beneficio de ${fmtUsd(d.impactoTotal, 'MM')} para la compañía: ${fmtUsd(d.impacto2026, 'MM')} ya ganados este año y ${fmtUsd(d.impacto2027, 'MM')} más que se esperan el año que viene. La gestión que más valor generó fue "${esc(top?.nombre ?? '')}", con un beneficio de ${fmtUsd(top?.total ?? 0, 'K', 1)}.`
+  const nuevas = d.gestiones.filter(g => esNuevaActividad(g.nombre))
+  const narrativa = `Este año el área Comercial llevó adelante ${d.gestiones.length} gestiones: renegoció contratos, cerró nuevos acuerdos de venta y buscó ahorros en la operación. En conjunto, estas gestiones representan un beneficio de ${fmtUsd(d.impactoTotal, 'MM')} para la compañía: ${fmtUsd(d.impacto2026, 'MM')} ya ganados este año y ${fmtUsd(d.impacto2027, 'MM')} más que se esperan el año que viene. La gestión que más valor generó fue "${esc(top?.nombre ?? '')}", con un beneficio de ${fmtUsd(top?.total ?? 0, 'K', 1)}.${nuevas.length ? ` De estas, ${nuevas.map(g => `"${esc(g.nombre)}"`).join(' y ')} son negocios nuevos para la compañía, no renegociaciones de contratos existentes.` : ''}`
 
   const html = `
 <p class="intro" style="font-size:17px">${narrativa}</p>

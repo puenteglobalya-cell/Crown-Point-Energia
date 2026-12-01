@@ -354,7 +354,8 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   }
 
   // ---------------- ACUERDOS COMERCIALES: renegociación PAE PCKK ----------------
-  const paeTexto = limpiarTexto(str(cellOf(wsAcuerdos, 2, 2)))
+  const paeTextoCrudo = limpiarTexto(str(cellOf(wsAcuerdos, 2, 2)))
+  const paeTexto = /pc-kk/i.test(paeTextoCrudo) ? paeTextoCrudo : `${paeTextoCrudo} (PC-KK)`
   const paeVigIni = cellOf(wsAcuerdos, 5, 3)
   const paeVigFin = cellOf(wsAcuerdos, 5, 5)
   const acuerdoPae: AcuerdoPAE = {
