@@ -321,11 +321,24 @@ function buildTransporteTdf(d: DatosComercial): string {
 function buildAcuerdoPaeYpf(d: DatosComercial): string {
   const p = d.acuerdoPae
   const y = d.ypf
-  const rows = y.tabla.map(row => {
-    const isFinal = row.concepto === 'Precio Final'
-    const fmt = (v: number) => row.esPct ? `${fmtNum(v * 100, 2)}%` : fmtNum(v)
-    return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etNov)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeNov)}</td></tr>`
+
+  const bloquesMeses = y.meses.map(mes => {
+    const rows = mes.tabla.map(row => {
+      const isFinal = row.concepto === 'Precio Final'
+      const fmt = (v: number) => row.esPct ? `${fmtNum(v * 100, 2)}%` : fmtNum(v)
+      return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.mercado)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.propiaET)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.propiaPAE)}</td></tr>`
+    }).join('')
+    return `
+<div class="card" style="padding:16px;margin-bottom:16px;overflow-x:auto">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+    <span style="font-size:14px;font-weight:700;color:var(--navy)">${esc(mes.etiqueta)}</span>
+    <span style="font-size:12px;color:var(--text-secondary)">Brent de referencia ese mes: ${fmtNum(mes.brentPromedio)} us$/bbl · ${fmtNum(mes.volET, 0)} m³ a YPF · ${fmtNum(mes.volPAE, 0)} m³ de referencia</span>
+  </div>
+  <table><tr><th>Concepto</th><th class="r">Fórmula de mercado (unificada)</th><th class="r">ET-LT-PQ — fórmula propia</th><th class="r">PC-KK (PAE) — fórmula propia</th></tr>${rows}</table>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Aporte ET-LT-PQ (fórmula propia vs. mercado): ${fmtUsd(mes.aporteET, 'K', 1)}. Aporte PC-KK/PAE (fórmula propia vs. mercado): ${fmtUsd(mes.aportePAE, 'K', 1)}. Neto del mes: ${fmtUsd(mes.ganancia, 'K', 1)}.</div>
+</div>`
   }).join('')
+
   return `
 <p class="intro">Dos acuerdos distintos, cada uno con su propio volumen, fórmula de precio y resultado — se muestran por separado.</p>
 <div class="st">Acuerdo PAE — renegociación del contrato anual</div>
@@ -347,27 +360,19 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
   <tr style="background:var(--bg-accent)"><td class="b">Total</td><td class="r b">${fmtUsd(p.usdTotal, 'MM')}</td></tr>
   </table>
 </div>
-<div class="st">Acuerdo YPF — precio consolidado vs. precio de mercado</div>
-<p class="intro">Esto no es "el precio de YPF": es la comparación entre lo que cobramos vendiéndole a YPF (ET-LT-PQ) y lo que hubiéramos cobrado vendiendo esos mismos barriles al precio de mercado de referencia (PC-KK a PAE) — en octubre y en noviembre de 2026.</p>
+<div class="st">Acuerdo YPF — fórmula propia de cada área vs. precio de mercado</div>
+<p class="intro">Cada mes es un cálculo independiente, con su propio Brent de referencia y sus propios volúmenes. En cada mes se compara, para cada área, lo que cobramos con su fórmula propia contra lo que hubiéramos cobrado con la fórmula de mercado unificada (la misma fórmula del acuerdo YPF, (BRENT − 2,5) × Export Parity, aplicada por igual a los dos volúmenes como referencia).</p>
 <div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-success)">
-  <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Vendiéndole a YPF (${esc(y.referencia)}), en octubre y noviembre de 2026 cobramos ${fmtUsd(y.gananciaConsolidada, 'K', 1)} más de lo que hubiéramos cobrado al precio de mercado.</div>
+  <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Entre octubre y noviembre de 2026, el resultado neto de este acuerdo fue ${fmtUsd(y.gananciaConsolidada, 'K', 1)} a favor.</div>
 </div>
-<div class="grid4" style="margin-bottom:12px">
-  <div class="card"><div class="lbl">Volumen vendido a YPF</div><div class="big">${fmtNum(y.volET, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
-  <div class="card"><div class="lbl">Volumen de referencia (mercado)</div><div class="big">${fmtNum(y.volPAE, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
-  <div class="card"><div class="lbl">Diferencia a favor — Octubre</div><div class="big">${fmtUsd(y.gananciaOct, 'K', 1)}</div></div>
-  <div class="card-g"><div class="lbl">Diferencia a favor — Noviembre</div><div class="big">${fmtUsd(y.gananciaNov, 'K', 1)}</div></div>
+<div class="grid4" style="margin-bottom:16px">
+  <div class="card"><div class="lbl">Volumen a YPF (ET-LT-PQ)</div><div class="big">${fmtNum(y.volET, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³ · octubre</div></div>
+  <div class="card"><div class="lbl">Volumen de referencia (PAE)</div><div class="big">${fmtNum(y.volPAE, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³ · octubre</div></div>
+  <div class="card"><div class="lbl">Neto — Octubre</div><div class="big">${fmtUsd(y.gananciaOct, 'K', 1)}</div></div>
+  <div class="card-g"><div class="lbl">Neto — Noviembre</div><div class="big">${fmtUsd(y.gananciaNov, 'K', 1)}</div></div>
 </div>
-<div class="card" style="padding:14px;overflow-x:auto">
-  <div class="lbl" style="margin-bottom:8px">Fórmula: ${esc(y.formula)}</div>
-  <table>
-  <tr><th></th><th class="r" colspan="2" style="text-align:center">Octubre 2026</th><th class="r" colspan="2" style="text-align:center">Noviembre 2026</th></tr>
-  <tr><th>Concepto</th><th class="r">Venta a YPF</th><th class="r">Precio de mercado</th><th class="r">Venta a YPF</th><th class="r">Precio de mercado</th></tr>
-  ${rows}
-  </table>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">"Venta a YPF" = precio real que cobramos por el petróleo ET-LT-PQ. "Precio de mercado" = precio de referencia PC-KK a PAE, usado como comparación. Diferencia total (Oct+Nov): ${fmtUsd(y.gananciaConsolidada, 'K', 1)}. DDEE: derechos de exportación. IIBB: impuesto a los ingresos brutos.</div>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:4px">En octubre el precio por barril coincide entre ambas columnas (misma fórmula ese mes) — la "Diferencia a favor" de octubre no sale de esta tabla de precio unitario, sino del cálculo consolidado del archivo origen (pondera volúmenes y otros factores). En noviembre sí cambia también el precio.</div>
-</div>`
+${bloquesMeses}
+<div style="font-size:11px;color:var(--text-muted);margin-top:-8px;margin-bottom:16px">DDEE: derechos de exportación. IIBB: impuesto a los ingresos brutos.</div>`
 }
 
 function buildPilgrim(d: DatosComercial): string {
@@ -489,10 +494,6 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
   const cgcValues = cgc.porMes.map(m => Math.round(m.usd * 100) / 100)
 
   const petro = d.petrominera
-  const petroRows = petro.porMes.map(m => `<tr><td class="b">${esc(m.etiqueta)}</td><td class="r">${fmtUsd(m.fee, '', 0)}</td><td class="r">${fmtNum(m.m3, 0)}</td><td class="r">${fmtUsd(m.transporteUsd, '', 0)}</td><td class="r b">${fmtUsd(m.total, '', 0)}</td></tr>`).join('')
-  const petroFeeTotal = petro.porMes.reduce((s, m) => s + m.fee, 0)
-  const petroVolTotal = petro.porMes.reduce((s, m) => s + m.m3, 0)
-  const petroTransporteTotal = petro.porMes.reduce((s, m) => s + m.transporteUsd, 0)
 
   const html = `
 <p class="intro">Cuatro gestiones de apoyo, cada una independiente. El detalle valorizado consolidado está en la solapa Resumen Ejecutivo.</p>
@@ -525,34 +526,19 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
 </div>
 </div>
 
-<div class="card" style="padding:4px 20px 20px;margin-bottom:20px;border:1.5px solid var(--border-strong)">
-<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">CAPEX — Mantenimiento y Transporte (ET/LT-PQ)</div>
-<p class="intro">Servicio de transporte de petróleo y mantenimiento de oleoducto — ET/LT-PQ. Costo mensual constante durante todo 2026.</p>
-<div class="grid4" style="margin-bottom:12px">
-  <div class="card"><div class="lbl">Mantenimiento</div><div class="big">${fmtUsd(d.capex.mantenimiento, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">us$/mes</div></div>
-  <div class="card"><div class="lbl">Transporte</div><div class="big">${fmtUsd(d.capex.transporteUsd, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">${fmtNum(d.capex.transporteM3, 0)} m³ × ${fmtNum(d.capex.usdM3)} us$/m³</div></div>
-  <div class="card-r"><div class="lbl">Total mensual</div><div class="big">${fmtUsd(d.capex.totalMensual, '', 0)}</div></div>
-  <div class="card-r"><div class="lbl">Total anual</div><div class="big">${fmtUsd(d.capex.totalAnual, 'K', 1)}</div></div>
-</div>
-<div style="font-size:11px;color:var(--text-muted)">Valor mensual constante (US$ ${fmtNum(d.capex.totalMensual, 0)}) × 12 meses = ${fmtUsd(d.capex.totalAnual, 'K', 1)}/año.</div>
-</div>
-
 <div class="card" style="padding:4px 20px 20px;margin-bottom:12px;border:1.5px solid var(--border-strong)">
-<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">Petrominera — Comercialización (ET/LT-PQ)</div>
-<p class="intro">Servicio de comercialización y transporte de petróleo — ET/LT-PQ. El fee es fijo (US$ 2.500/mes); el transporte varía mes a mes según volumen real despachado.</p>
-<div class="grid3" style="margin-bottom:12px">
-  <div class="card"><div class="lbl">Fee mensual</div><div class="big">US$ 2.500</div></div>
-  <div class="card"><div class="lbl">Tarifa transporte</div><div class="big">1,20</div><div style="font-size:12px;color:var(--text-secondary)">us$/m³</div></div>
-  <div class="card-r"><div class="lbl">Total anual</div><div class="big">${fmtUsd(petro.totalAnual, 'K', 1)}</div></div>
+<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">CAPEX y Petrominera — Servicios de apoyo (ET/LT-PQ)</div>
+<p class="intro">Dos servicios fijos de apoyo a la operación en ET/LT-PQ: CAPEX (mantenimiento y transporte, costo constante todo el año) y Petrominera (comercialización, fee fijo + transporte variable según despacho).</p>
+<div class="grid4" style="margin-bottom:12px">
+  <div class="card"><div class="lbl">CAPEX — mensual</div><div class="big">${fmtUsd(d.capex.totalMensual, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">constante</div></div>
+  <div class="card"><div class="lbl">Petrominera — promedio mensual</div><div class="big">${fmtUsd(petro.totalAnual / 12, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">fee US$2.500 + transporte variable</div></div>
+  <div class="card-r"><div class="lbl">CAPEX — total anual</div><div class="big">${fmtUsd(d.capex.totalAnual, 'K', 1)}</div></div>
+  <div class="card-r"><div class="lbl">Petrominera — total anual</div><div class="big">${fmtUsd(petro.totalAnual, 'K', 1)}</div></div>
 </div>
 <div class="card" style="padding:16px;margin-bottom:12px">
-  <div style="position:relative;height:200px"><canvas id="chart-petrominera"></canvas></div>
+  <div style="position:relative;height:220px"><canvas id="chart-apoyo"></canvas></div>
 </div>
-<div class="card" style="padding:14px;overflow-x:auto">
-  <table><tr><th>Mes</th><th class="r">Fee</th><th class="r">Vol. (m³)</th><th class="r">Transporte</th><th class="r">Total</th></tr>${petroRows}
-  <tr style="background:var(--navy);color:white"><td class="b" style="color:white">TOTAL</td><td class="r b" style="color:white">${fmtUsd(petroFeeTotal, '', 0)}</td><td class="r b" style="color:white">${fmtNum(petroVolTotal, 0)}</td><td class="r b" style="color:white">${fmtUsd(petroTransporteTotal, '', 0)}</td><td class="r b" style="color:white">${fmtUsd(petro.totalAnual, 'K', 1)}</td></tr>
-  </table>
-</div>
+<div style="font-size:11px;color:var(--text-muted)">CAPEX: US$ ${fmtNum(d.capex.totalMensual, 0)}/mes × 12 = ${fmtUsd(d.capex.totalAnual, 'K', 1)}/año. Petrominera: fee fijo + US$${fmtNum(1.2)}/m³ de transporte según volumen real despachado cada mes — total anual ${fmtUsd(petro.totalAnual, 'K', 1)}.</div>
 </div>`
 
   const chartJs = `
@@ -568,10 +554,12 @@ new Chart(document.getElementById('chart-cgc'),{
   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
 });
 
-new Chart(document.getElementById('chart-petrominera'),{
-  type:'bar',
-  data:{labels:${JSON.stringify(petro.porMes.map(m => m.etiqueta))},datasets:[{label:'Total mensual (US$)',data:${JSON.stringify(petro.porMes.map(m => Math.round(m.total * 100) / 100))},backgroundColor:'#1A2B4C',borderRadius:3}]},
-  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
+new Chart(document.getElementById('chart-apoyo'),{
+  data:{labels:${JSON.stringify(petro.porMes.map(m => m.etiqueta))},datasets:[
+    {type:'bar',label:'Petrominera (US$)',data:${JSON.stringify(petro.porMes.map(m => Math.round(m.total * 100) / 100))},backgroundColor:'#1A2B4C',borderRadius:3},
+    {type:'line',label:'CAPEX (US$, constante)',data:${JSON.stringify(petro.porMes.map(() => d.capex.totalMensual))},borderColor:'#A37F2C',borderWidth:2.5,pointRadius:0,borderDash:[6,4],tension:0},
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:14,font:{size:13}}}}}
 });`
   return { html, chartJs }
 }

@@ -68,6 +68,20 @@ export interface AcuerdoPAE {
   efecto2027: number
 }
 
+export interface YpfMesCalculo {
+  etiqueta: string
+  brentPromedio: number
+  volET: number
+  volPAE: number
+  aporteET: number
+  aportePAE: number
+  ganancia: number
+  // Fila por concepto -- "mercado" es la fórmula unificada de referencia
+  // ((BRENT-2,5)*Export Parity), aplicada por igual a ambas áreas ese mes;
+  // "propiaET"/"propiaPAE" es la fórmula histórica propia de cada área.
+  tabla: { concepto: string; mercado: number; propiaET: number; propiaPAE: number; esPct: boolean }[]
+}
+
 export interface YpfNov {
   referencia: string
   vigenciaDesde: Date | null
@@ -80,7 +94,7 @@ export interface YpfNov {
   gananciaConsolidada: number
   precioPromedioOct: number
   precioPromedioNov: number
-  tabla: { concepto: string; etOct: number; etNov: number; paeOct: number; paeNov: number; esPct: boolean }[]
+  meses: YpfMesCalculo[]
 }
 
 export interface Pilgrim {
@@ -373,18 +387,42 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   }
 
   // ---------------- ACUERDOS COMERCIALES: acuerdo de entrega YPF ----------------
+  // Cada mes ("Ver cálculo de YPF precio <mes>") es un bloque independiente
+  // con su propio Brent y volúmenes -- no son dos columnas de un mismo
+  // bloque. Columna D/G ("mercado"): fórmula unificada (BRENT-2,5)*Export
+  // Parity, igual para ambas áreas ese mes. Columna E ("propia ET") / H
+  // ("propia PAE"): fórmula histórica propia de cada área ese mes.
   const ypfVigIni = cellOf(wsAcuerdos, 20, 3)
   const ypfVigFin = cellOf(wsAcuerdos, 20, 5)
   const conceptosYpf = ['BRENT Promedio', 'Dif Escalante promedio', 'Ajuste', 'Precio Neto', 'DDEE', 'IIBB', 'Precio Final']
-  const filasYpf = [30, 31, 32, 33, 34, 35, 36]
-  const tablaYpf = conceptosYpf.map((concepto, i) => ({
-    concepto,
-    etOct: num(cellOf(wsAcuerdos, filasYpf[i], 4)),
-    etNov: num(cellOf(wsAcuerdos, filasYpf[i], 5)),
-    paeOct: num(cellOf(wsAcuerdos, filasYpf[i], 7)),
-    paeNov: num(cellOf(wsAcuerdos, filasYpf[i], 8)),
-    esPct: concepto === 'DDEE' || concepto === 'IIBB',
-  }))
+  const wsA = wsAcuerdos
+
+  function leerMesCalculo(etiqueta: string, filaEncabezado: number, filaAporte: number): YpfMesCalculo {
+    const filasConcepto = Array.from({ length: 7 }, (_, i) => filaEncabezado + 2 + i)
+    const tabla = conceptosYpf.map((concepto, i) => ({
+      concepto,
+      mercado: num(cellOf(wsA, filasConcepto[i], 4)),
+      propiaET: num(cellOf(wsA, filasConcepto[i], 5)),
+      propiaPAE: num(cellOf(wsA, filasConcepto[i], 8)),
+      esPct: concepto === 'DDEE' || concepto === 'IIBB',
+    }))
+    return {
+      etiqueta,
+      brentPromedio: num(cellOf(wsA, filaEncabezado + 2, 4)),
+      volET: num(cellOf(wsA, filaEncabezado, 4)),
+      volPAE: num(cellOf(wsA, filaEncabezado, 7)),
+      aporteET: num(cellOf(wsA, filaAporte, 5)),
+      aportePAE: num(cellOf(wsA, filaAporte, 7)),
+      ganancia: num(cellOf(wsA, filaAporte, 9)),
+      tabla,
+    }
+  }
+
+  const ypfMeses: YpfMesCalculo[] = [
+    leerMesCalculo('Octubre 2026', 28, 39),
+    leerMesCalculo('Noviembre 2026', 47, 58),
+  ]
+
   const ypf: YpfNov = {
     referencia: str(cellOf(wsAcuerdos, 19, 2)),
     vigenciaDesde: ypfVigIni instanceof Date ? ypfVigIni : null,
@@ -397,7 +435,7 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
     gananciaConsolidada: num(cellOf(wsAcuerdos, 25, 5)),
     precioPromedioOct: num(cellOf(wsAcuerdos, 23, 6)),
     precioPromedioNov: num(cellOf(wsAcuerdos, 24, 6)),
-    tabla: tablaYpf,
+    meses: ypfMeses,
   }
 
   // ---------------- PILGRIM (caso de negocio en evaluación, opcional) ----------------
