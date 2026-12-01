@@ -289,7 +289,11 @@ function buildTransporteTdf(d: DatosComercial): string {
     `<tr><td${cls.includes('b-row') ? ' class="b"' : ''}>${label}</td>${vals.map(v => `<td class="r${cls}">${fmtNum(v, v === t.volumenM3 ? 2 : 0)}</td>`).join('')}</tr>`
   return `
 <p class="intro">Simulación de escenarios — transporte de crudo liviano remanente de TDF a PC-KK (~812 m³, 27 camiones, ~1.300 km) para tratarlo y venderlo como calidad Cañadón Seco.</p>
-<p style="font-size:12px;color:var(--text-muted);margin-top:-8px;margin-bottom:12px">Los tres escenarios son simulaciones alternativas según el precio del petróleo — ninguno es una proyección ni es más probable que los otros.</p>
+<p style="font-size:12px;color:var(--text-muted);margin-top:-8px;margin-bottom:12px">Se simulan tres niveles de Brent para ver el rango de resultados posibles.</p>
+<div class="card-g" style="padding:16px 18px;margin-bottom:16px;background:var(--bg-success)">
+  <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:6px">Escenario más probable hoy — Brent ${fmtNum(t.brent[1], 0)}</div>
+  <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Con el petróleo en torno a ${fmtNum(t.brent[1], 0)} us$/bbl, este transporte generaría un neto incremental de ${fmtUsd(t.netoIncremental[1], '', 0)}.</div>
+</div>
 <div class="card" style="padding:16px;overflow-x:auto">
   <table><tr><th>Concepto</th><th class="r">Escenario Brent ${fmtNum(t.brent[0], 0)}</th><th class="r">Escenario Brent ${fmtNum(t.brent[1], 0)}</th><th class="r">Escenario Brent ${fmtNum(t.brent[2], 0)}</th></tr>
   <tr><td class="b">ICE Brent (us$/bbl)</td><td class="r b">${fmtNum(t.brent[0], 0)}</td><td class="r b">${fmtNum(t.brent[1], 0)}</td><td class="r b">${fmtNum(t.brent[2], 0)}</td></tr>
@@ -314,7 +318,7 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
   const rows = y.tabla.map(row => {
     const isFinal = row.concepto === 'Precio Final'
     const fmt = (v: number) => row.esPct ? `${fmtNum(v * 100, 2)}%` : fmtNum(v)
-    return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etNov)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeNov)}</td></tr>`
+    return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeOct)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.etNov)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.paeNov)}</td></tr>`
   }).join('')
   return `
 <p class="intro">Dos acuerdos distintos, cada uno con su propio volumen, fórmula de precio y resultado — se muestran por separado.</p>
@@ -324,8 +328,8 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
 </div>
 <div class="grid4" style="margin-bottom:16px">
   <div class="card"><div class="lbl">Vigencia PAE</div><div style="font-size:14px;font-weight:500">${fmtDate(p.vigenciaDesde)} – ${fmtDate(p.vigenciaHasta)}</div></div>
-  <div class="card"><div class="lbl">Ajuste</div><div class="big">+${fmtNum(p.ajuste)}</div><div style="font-size:12px;color:var(--text-secondary)">us$/bbl</div></div>
-  <div class="card"><div class="lbl">Volumen</div><div class="big">${fmtNum(p.m3d, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³/d · ${fmtNum(p.dias, 0)} días · ${fmtNum(p.bbl, 0)} bbl</div></div>
+  <div class="card"><div class="lbl">Mejora de precio</div><div class="big">+${fmtNum(p.ajuste)}</div><div style="font-size:12px;color:var(--text-secondary)">us$/bbl</div></div>
+  <div class="card"><div class="lbl">Volumen estimado de venta</div><div class="big">${fmtNum(p.m3d, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³/d · ${fmtNum(p.dias, 0)} días · ${fmtNum(p.bbl, 0)} bbl</div></div>
   <div class="card-g"><div class="lbl">Impacto total PAE</div><div class="big">${fmtUsd(p.usdTotal, 'MM')}</div></div>
 </div>
 <div class="card" style="padding:14px;margin-bottom:16px">
@@ -337,21 +341,25 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
   <tr style="background:var(--bg-accent)"><td class="b">Total</td><td class="r b">${fmtUsd(p.usdTotal, 'MM')}</td></tr>
   </table>
 </div>
-<div class="st">Acuerdo YPF — entrega de petróleo ET-LT-PQ</div>
+<div class="st">Acuerdo YPF — precio consolidado vs. precio de mercado</div>
+<p class="intro">Esto no es "el precio de YPF": es la comparación entre lo que cobramos vendiéndole a YPF (ET-LT-PQ) y lo que hubiéramos cobrado vendiendo esos mismos barriles al precio de mercado de referencia (PC-KK a PAE) — en octubre y en noviembre de 2026.</p>
 <div class="card-g" style="padding:16px 18px;margin-bottom:12px;background:var(--bg-success)">
-  <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Acuerdo de entrega a YPF (${esc(y.referencia)}), vigente ${fmtDate(y.vigenciaDesde)} – ${fmtDate(y.vigenciaHasta)}: ganancia consolidada de ${fmtUsd(y.gananciaConsolidada, 'K', 1)} frente a la venta de referencia PC-KK a PAE.</div>
+  <div style="font-size:15px;font-weight:600;color:var(--text-success);line-height:1.5">Vendiéndole a YPF (${esc(y.referencia)}), en octubre y noviembre de 2026 cobramos ${fmtUsd(y.gananciaConsolidada, 'K', 1)} más de lo que hubiéramos cobrado al precio de mercado.</div>
 </div>
 <div class="grid4" style="margin-bottom:12px">
-  <div class="card"><div class="lbl">Volumen ET-LT-PQ a YPF</div><div class="big">${fmtNum(y.volET, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
-  <div class="card"><div class="lbl">Volumen PC-KK a PAE (ref.)</div><div class="big">${fmtNum(y.volPAE, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
-  <div class="card"><div class="lbl">Ganancia Oct-26</div><div class="big">${fmtUsd(y.gananciaOct, 'K', 1)}</div></div>
-  <div class="card-g"><div class="lbl">Ganancia Nov-26</div><div class="big">${fmtUsd(y.gananciaNov, 'K', 1)}</div></div>
+  <div class="card"><div class="lbl">Volumen vendido a YPF</div><div class="big">${fmtNum(y.volET, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
+  <div class="card"><div class="lbl">Volumen de referencia (mercado)</div><div class="big">${fmtNum(y.volPAE, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³</div></div>
+  <div class="card"><div class="lbl">Diferencia a favor — Octubre</div><div class="big">${fmtUsd(y.gananciaOct, 'K', 1)}</div></div>
+  <div class="card-g"><div class="lbl">Diferencia a favor — Noviembre</div><div class="big">${fmtUsd(y.gananciaNov, 'K', 1)}</div></div>
 </div>
 <div class="card" style="padding:14px;overflow-x:auto">
   <div class="lbl" style="margin-bottom:8px">Fórmula: ${esc(y.formula)}</div>
-  <table><tr><th>Concepto</th><th class="r">ET-LT-PQ Oct</th><th class="r">ET-LT-PQ Nov</th><th class="r">PC-KK (PAE) Oct</th><th class="r">PC-KK (PAE) Nov</th></tr>${rows}
+  <table>
+  <tr><th></th><th class="r" colspan="2" style="text-align:center">Octubre 2026</th><th class="r" colspan="2" style="text-align:center">Noviembre 2026</th></tr>
+  <tr><th>Concepto</th><th class="r">Venta a YPF</th><th class="r">Precio de mercado</th><th class="r">Venta a YPF</th><th class="r">Precio de mercado</th></tr>
+  ${rows}
   </table>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Ganancia consolidada (acumulada Oct+Nov): ${fmtUsd(y.gananciaConsolidada, 'K', 1)}. DDEE: derechos de exportación. IIBB: impuesto a los ingresos brutos.</div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">"Venta a YPF" = precio real que cobramos por el petróleo ET-LT-PQ. "Precio de mercado" = precio de referencia PC-KK a PAE, usado como comparación. Diferencia total (Oct+Nov): ${fmtUsd(y.gananciaConsolidada, 'K', 1)}. DDEE: derechos de exportación. IIBB: impuesto a los ingresos brutos.</div>
 </div>`
 }
 
@@ -360,7 +368,7 @@ function buildPilgrim(d: DatosComercial): string {
   if (!p) return '<div class="card" style="padding:14px">Sin datos de Pilgrim en este archivo.</div>'
 
   const centro = 89
-  const deltas = [-5, -2.5, 0, 2.5, 5]
+  const deltas = [-7, -3.5, 0, 3.5, 7]
   const sensRows = deltas.map(delta => {
     const brent = centro + delta
     const precioFinal = (brent + p.difEscalante + p.ajuste) * p.ddee / p.iibb
