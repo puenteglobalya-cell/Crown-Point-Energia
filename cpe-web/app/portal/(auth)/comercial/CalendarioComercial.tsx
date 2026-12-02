@@ -5,10 +5,22 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 type Adjunto = { id: string; file_name: string; file_size: number | null; created_at: string }
 type TipoNota = string
 type Modalidad = 'presencial' | 'virtual'
+type SubItem = { id: string; texto: string; hecho: boolean }
 type Nota = {
   id: string; fecha: string; texto: string; hecho: boolean; tipo?: TipoNota
   hora_inicio?: string | null; hora_fin?: string | null; modalidad?: Modalidad | null
+  items?: SubItem[]
   created_at: string; comercial_calendario_adjuntos?: Adjunto[]
+}
+
+function uid() {
+  return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Math.random())
+}
+
+function avanceDe(nota: Nota): number | null {
+  const items = nota.items ?? []
+  if (items.length === 0) return null
+  return Math.round((items.filter(i => i.hecho).length / items.length) * 100)
 }
 type Licencia = { id: string; nombre: string; tipo: 'vacaciones' | 'licencia'; fecha_desde: string; fecha_hasta: string; notas: string | null }
 type TipoCategoria = { id: string; nombre: string; color: string; orden: number }
@@ -491,6 +503,30 @@ export default function CalendarioComercial() {
     }).catch(() => {})
   }
 
+  async function cambiarItemsNota(nota: Nota, items: SubItem[]) {
+    setNotas(prev => ({ ...prev, [nota.fecha]: prev[nota.fecha].map(n => n.id === nota.id ? { ...n, items } : n) }))
+    setModalNota(prev => prev ? { ...prev, items } : prev)
+    await fetch(`/api/comercial/calendario/${nota.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ items }),
+    }).catch(() => {})
+  }
+
+  async function agregarSubitemNota(nota: Nota, texto: string) {
+    const t = texto.trim()
+    if (!t) return
+    await cambiarItemsNota(nota, [...(nota.items ?? []), { id: uid(), texto: t, hecho: false }])
+  }
+
+  async function toggleSubitemNota(nota: Nota, subId: string) {
+    await cambiarItemsNota(nota, (nota.items ?? []).map(s => s.id === subId ? { ...s, hecho: !s.hecho } : s))
+  }
+
+  async function borrarSubitemNota(nota: Nota, subId: string) {
+    await cambiarItemsNota(nota, (nota.items ?? []).filter(s => s.id !== subId))
+  }
+
   async function posponerNota(nota: Nota, nuevaFecha: string) {
     if (nuevaFecha === nota.fecha) return
     setNotas(prev => {
@@ -789,6 +825,7 @@ export default function CalendarioComercial() {
                   {items.map(n => {
                     const nAdjuntos = n.comercial_calendario_adjuntos?.length ?? 0
                     const c = colorDeTipo(n.tipo)
+                    const avance = avanceDe(n)
                     return (
                       <div
                         key={n.id}
@@ -818,6 +855,11 @@ export default function CalendarioComercial() {
                           )}
                           {n.modalidad && <span title={n.modalidad === 'virtual' ? 'Virtual' : 'Presencial'}>{n.modalidad === 'virtual' ? '💻 ' : '📍 '}</span>}
                           {n.texto}
+                          {avance !== null && !n.hecho && (
+                            <span style={{ marginLeft: 5, fontWeight: 700, fontSize: 9.5, color: avance === 100 ? 'var(--cp-green, #5C8700)' : '#8a8fa8' }}>
+                              {avance}%
+                            </span>
+                          )}
                           {nAdjuntos > 0 && <span style={{ color: '#2a8a9e', marginLeft: 4 }}>📎{nAdjuntos}</span>}
                         </span>
                         <button
@@ -946,6 +988,9 @@ export default function CalendarioComercial() {
           onGuardarTexto={texto => guardarTextoModal(modalNota, texto)}
           onCambiarTipo={tipo => cambiarTipoNota(modalNota, tipo)}
           onCambiarHorario={(horaInicio, horaFin, modalidad) => cambiarHorario(modalNota, horaInicio, horaFin, modalidad)}
+          onAgregarSubitem={texto => agregarSubitemNota(modalNota, texto)}
+          onToggleSubitem={subId => toggleSubitemNota(modalNota, subId)}
+          onBorrarSubitem={subId => borrarSubitemNota(modalNota, subId)}
           onPosponer={nuevaFecha => posponerNota(modalNota, nuevaFecha)}
           onRepetir={(tipo, cantidad, diasHabiles) => repetirDesdeNota(modalNota, tipo, cantidad, diasHabiles)}
           onBorrar={() => borrarNota(modalNota)}
@@ -1067,7 +1112,7 @@ function FormLicencia({ onGuardar }: { onGuardar: (nombre: string, tipo: 'vacaci
 }
 
 function NotaModal({
-  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onCambiarHorario, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
+  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onCambiarHorario, onAgregarSubitem, onToggleSubitem, onBorrarSubitem, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
 }: {
   nota: Nota
   categorias: TipoCategoria[]
@@ -1075,6 +1120,9 @@ function NotaModal({
   onGuardarTexto: (texto: string) => void
   onCambiarTipo: (tipo: TipoNota) => void
   onCambiarHorario: (horaInicio: string, horaFin: string, modalidad: Modalidad | '') => void
+  onAgregarSubitem: (texto: string) => void
+  onToggleSubitem: (subId: string) => void
+  onBorrarSubitem: (subId: string) => void
   onPosponer: (nuevaFecha: string) => void
   onRepetir: (tipo: RecurrenciaTipo, cantidad: number, diasHabiles: number) => void
   onBorrar: () => void
@@ -1092,8 +1140,10 @@ function NotaModal({
   const [subiendo, setSubiendo] = useState(false)
   const [err, setErr] = useState('')
   const [posponiendo, setPosponiendo] = useState(false)
+  const [nuevoSubitem, setNuevoSubitem] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const d = new Date(nota.fecha + 'T00:00:00')
+  const avance = avanceDe(nota)
 
   function posponerDias(dias: number) {
     const nueva = new Date(nota.fecha + 'T00:00:00')
@@ -1179,6 +1229,45 @@ function NotaModal({
             <option value="presencial">📍 Presencial</option>
             <option value="virtual">💻 Virtual</option>
           </select>
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--rule)', paddingTop: 14, marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#8e91b0', textTransform: 'uppercase', letterSpacing: '.04em' }}>
+              Sub-items
+            </span>
+            {avance !== null && (
+              <span style={{ fontSize: 11, fontWeight: 700, color: avance === 100 ? '#5C8700' : '#2a8a9e' }}>{avance}% completado</span>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
+            {(nota.items ?? []).map(sub => (
+              <div key={sub.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+                <input type="checkbox" checked={sub.hecho} onChange={() => onToggleSubitem(sub.id)} style={{ marginTop: 3, cursor: 'pointer' }} />
+                <span style={{
+                  flex: 1, fontSize: 12.5, wordBreak: 'break-word',
+                  textDecoration: sub.hecho ? 'line-through' : 'none',
+                  color: sub.hecho ? '#b0b2c4' : 'var(--fg)',
+                }}>
+                  {sub.texto}
+                </span>
+                <button onClick={() => onBorrarSubitem(sub.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: '#b0b2c4', padding: 0, lineHeight: 1 }}>×</button>
+              </div>
+            ))}
+            {(nota.items ?? []).length === 0 && (
+              <span style={{ fontSize: 12, color: '#8e91b0' }}>Sin sub-items.</span>
+            )}
+          </div>
+          <input
+            value={nuevoSubitem}
+            onChange={e => setNuevoSubitem(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && nuevoSubitem.trim()) { onAgregarSubitem(nuevoSubitem.trim()); setNuevoSubitem('') }
+            }}
+            placeholder="+ agregar sub-item…"
+            maxLength={200}
+            style={{ fontSize: 12, padding: '5px 8px', borderRadius: 4, border: '1px dashed var(--rule)', width: '100%', boxSizing: 'border-box' }}
+          />
         </div>
 
         <div style={{ fontSize: 11, fontWeight: 700, color: '#8e91b0', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
