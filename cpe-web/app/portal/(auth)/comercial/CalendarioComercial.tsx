@@ -334,11 +334,15 @@ export default function CalendarioComercial() {
   async function crearNota(
     fecha: string, texto: string, tipo?: TipoNota,
     horaInicio?: string | null, horaFin?: string | null, modalidad?: Modalidad | null,
+    items?: SubItem[],
   ): Promise<Nota | null> {
     const res = await fetch('/api/comercial/calendario', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ fecha, texto, tipo, hora_inicio: horaInicio || null, hora_fin: horaFin || null, modalidad: modalidad || null }),
+      body: JSON.stringify({
+        fecha, texto, tipo, hora_inicio: horaInicio || null, hora_fin: horaFin || null, modalidad: modalidad || null,
+        items: items && items.length > 0 ? items : undefined,
+      }),
     })
     if (!res.ok) return null
     return res.json() as Promise<Nota>
@@ -424,11 +428,12 @@ export default function CalendarioComercial() {
     let candidatas = porCrear.map(n => ({
       fecha: addMonthsClamped(n.fecha, offsetMeses), texto: n.texto, tipo: n.tipo,
       horaInicio: n.hora_inicio ?? null, horaFin: n.hora_fin ?? null, modalidad: n.modalidad ?? null,
+      items: n.items ?? [],
     }))
     candidatas = await filtrarNoDuplicadas(candidatas)
     if (candidatas.length === 0) { setFlash('No se copió nada (todo ya existía)'); setTimeout(() => setFlash(''), 2500); setCopiandoMes(false); setCopiaDestino(''); return }
 
-    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo, c.horaInicio, c.horaFin, c.modalidad)))
+    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo, c.horaInicio, c.horaFin, c.modalidad, c.items)))
     const nuevasPorFecha: Record<string, Nota[]> = {}
     creadas.forEach((nota, i) => {
       if (!nota) return
@@ -567,11 +572,12 @@ export default function CalendarioComercial() {
     let candidatas = calcularFechasRecurrentes(nota.fecha, tipo, cantidad, diasHabiles).map(f => ({
       fecha: f, texto: nota.texto, tipo: nota.tipo,
       horaInicio: nota.hora_inicio ?? null, horaFin: nota.hora_fin ?? null, modalidad: nota.modalidad ?? null,
+      items: nota.items ?? [],
     }))
     candidatas = await filtrarNoDuplicadas(candidatas)
     if (candidatas.length === 0) { setFlash('No se creó nada (todo ya existía)'); setTimeout(() => setFlash(''), 2500); return }
 
-    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo, c.horaInicio, c.horaFin, c.modalidad)))
+    const creadas = await Promise.all(candidatas.map(c => crearNota(c.fecha, c.texto, c.tipo, c.horaInicio, c.horaFin, c.modalidad, c.items)))
     setNotas(prev => {
       const next = { ...prev }
       creadas.forEach((n, i) => {

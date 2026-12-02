@@ -9,6 +9,24 @@ export const runtime = 'nodejs'
 const TIPO_ID_RE = /^[a-z0-9_]{1,40}$/
 const HORA_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 
+type ItemIn = { id?: string; texto?: string; hecho?: boolean }
+
+// A diferencia del PATCH, siempre genera ids nuevos -- esto solo se usa al
+// crear una nota (copia de mes / repetición), donde los items vienen de
+// otra nota y no deben compartir id con ella.
+function normalizarItems(raw: unknown): { id: string; texto: string; hecho: boolean }[] | null {
+  if (!Array.isArray(raw)) return null
+  const out: { id: string; texto: string; hecho: boolean }[] = []
+  for (const it of raw as ItemIn[]) {
+    const texto = String(it?.texto ?? '').trim()
+    if (!texto) continue
+    if (texto.length > 200) return null
+    out.push({ id: crypto.randomUUID(), texto, hecho: !!it?.hecho })
+  }
+  if (out.length > 30) return null
+  return out
+}
+
 export async function GET(req: NextRequest) {
   const { user, permissions } = await getCurrentUserAndRole()
   if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -49,11 +67,18 @@ export async function POST(req: NextRequest) {
   const hora_fin = typeof body.hora_fin === 'string' && HORA_RE.test(body.hora_fin) ? body.hora_fin : null
   const modalidad = body.modalidad === 'presencial' || body.modalidad === 'virtual' ? body.modalidad : null
 
+  let items: { id: string; texto: string; hecho: boolean }[] | undefined
+  if (body.items !== undefined) {
+    const normalizados = normalizarItems(body.items)
+    if (normalizados === null) return NextResponse.json({ error: 'Items inválidos' }, { status: 400 })
+    items = normalizados
+  }
+
   const db = createSupabaseServerAdminClient()
   const { data, error } = await db
     .from('comercial_calendario_notas')
-    .insert({ fecha, texto, tipo, hora_inicio, hora_fin, modalidad, created_by: user.id })
-    .select('id, fecha, texto, hecho, tipo, hora_inicio, hora_fin, modalidad, created_at')
+    .insert({ fecha, texto, tipo, hora_inicio, hora_fin, modalidad, items, created_by: user.id })
+    .select('id, fecha, texto, hecho, tipo, hora_inicio, hora_fin, modalidad, items, created_at')
     .single()
   if (error) return dbError(error)
 
