@@ -472,6 +472,22 @@ export default function CalendarioComercial() {
     await fetch(`/api/comercial/calendario/${nota.id}`, { method: 'DELETE' }).catch(() => {})
   }
 
+  async function borrarSerieNota(nota: Nota) {
+    if (!confirmarBorrado(`¿Eliminar TODAS las notas de la serie "${nota.texto}" (todas las fechas)?`)) return
+    const res = await fetch(`/api/comercial/calendario/${nota.id}/serie`, { method: 'DELETE' }).catch(() => null)
+    if (!res?.ok) { setFlash('No se pudo eliminar la serie'); setTimeout(() => setFlash(''), 2500); return }
+    const { ids } = await res.json() as { ids: string[] }
+    const idsBorradas = new Set(ids)
+    setNotas(prev => {
+      const next: Record<string, Nota[]> = {}
+      for (const [f, arr] of Object.entries(prev)) next[f] = arr.filter(n => !idsBorradas.has(n.id))
+      return next
+    })
+    if (modalNota && idsBorradas.has(modalNota.id)) setModalNota(null)
+    setFlash(`${idsBorradas.size} nota(s) de la serie eliminadas`)
+    setTimeout(() => setFlash(''), 3000)
+  }
+
   async function guardarTextoModal(nota: Nota, texto: string) {
     setNotas(prev => ({ ...prev, [nota.fecha]: prev[nota.fecha].map(n => n.id === nota.id ? { ...n, texto } : n) }))
     setModalNota(prev => prev ? { ...prev, texto } : prev)
@@ -999,6 +1015,7 @@ export default function CalendarioComercial() {
           onPosponer={nuevaFecha => posponerNota(modalNota, nuevaFecha)}
           onRepetir={(tipo, cantidad, diasHabiles) => repetirDesdeNota(modalNota, tipo, cantidad, diasHabiles)}
           onBorrar={() => borrarNota(modalNota)}
+          onBorrarSerie={() => borrarSerieNota(modalNota)}
           onAdjuntoSubido={adjunto => {
             setNotas(prev => ({
               ...prev,
@@ -1117,7 +1134,7 @@ function FormLicencia({ onGuardar }: { onGuardar: (nombre: string, tipo: 'vacaci
 }
 
 function NotaModal({
-  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onCambiarHorario, onAgregarSubitem, onToggleSubitem, onEditarSubitem, onBorrarSubitem, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
+  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onCambiarHorario, onAgregarSubitem, onToggleSubitem, onEditarSubitem, onBorrarSubitem, onPosponer, onRepetir, onBorrar, onBorrarSerie, onAdjuntoSubido, onAdjuntoBorrado,
 }: {
   nota: Nota
   categorias: TipoCategoria[]
@@ -1132,6 +1149,7 @@ function NotaModal({
   onPosponer: (nuevaFecha: string) => void
   onRepetir: (tipo: RecurrenciaTipo, cantidad: number, diasHabiles: number) => void
   onBorrar: () => void
+  onBorrarSerie: () => void
   onAdjuntoSubido: (a: Adjunto) => void
   onAdjuntoBorrado: (id: string) => void
 }) {
@@ -1389,10 +1407,15 @@ function NotaModal({
           )}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <button onClick={onBorrar} style={{ fontSize: 12, color: '#c0392b', background: 'none', border: 'none', cursor: 'pointer' }}>
-            Eliminar nota
-          </button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 14 }}>
+            <button onClick={onBorrar} style={{ fontSize: 12, color: '#c0392b', background: 'none', border: 'none', cursor: 'pointer' }}>
+              Eliminar nota
+            </button>
+            <button onClick={onBorrarSerie} style={{ fontSize: 12, color: '#c0392b', background: 'none', border: 'none', cursor: 'pointer' }}>
+              Eliminar serie
+            </button>
+          </div>
           <button onClick={onClose} className="btn btn-primary" style={{ fontSize: 12, padding: '7px 18px' }}>
             Cerrar
           </button>
