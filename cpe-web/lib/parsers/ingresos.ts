@@ -84,6 +84,7 @@ export interface AreaOil {
   brent_2q?: number
   descuento?: number
   descuento_fijo?: number
+  premio?: number
 }
 
 export interface AreaGas {
@@ -424,6 +425,7 @@ export async function parsearIngresosExcel(file: File): Promise<DatosIngresos> {
         stock_dias:    num(stockDias?.[2]),
         stock_us:      num(stockUs?.[2]),
         descuento:     buscarValor(detalle, 'Descuento', 2) ?? 0,
+        premio:        buscarValor(detalle, 'Premios', 2) ?? 0,
       },
       PCKK: {
         prod_100_m3d:  num(prod100?.[3]),
