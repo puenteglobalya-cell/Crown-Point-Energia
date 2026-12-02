@@ -523,6 +523,10 @@ export default function CalendarioComercial() {
     await cambiarItemsNota(nota, (nota.items ?? []).map(s => s.id === subId ? { ...s, hecho: !s.hecho } : s))
   }
 
+  async function editarSubitemNota(nota: Nota, subId: string, texto: string) {
+    await cambiarItemsNota(nota, (nota.items ?? []).map(s => s.id === subId ? { ...s, texto } : s))
+  }
+
   async function borrarSubitemNota(nota: Nota, subId: string) {
     await cambiarItemsNota(nota, (nota.items ?? []).filter(s => s.id !== subId))
   }
@@ -990,6 +994,7 @@ export default function CalendarioComercial() {
           onCambiarHorario={(horaInicio, horaFin, modalidad) => cambiarHorario(modalNota, horaInicio, horaFin, modalidad)}
           onAgregarSubitem={texto => agregarSubitemNota(modalNota, texto)}
           onToggleSubitem={subId => toggleSubitemNota(modalNota, subId)}
+          onEditarSubitem={(subId, texto) => editarSubitemNota(modalNota, subId, texto)}
           onBorrarSubitem={subId => borrarSubitemNota(modalNota, subId)}
           onPosponer={nuevaFecha => posponerNota(modalNota, nuevaFecha)}
           onRepetir={(tipo, cantidad, diasHabiles) => repetirDesdeNota(modalNota, tipo, cantidad, diasHabiles)}
@@ -1112,7 +1117,7 @@ function FormLicencia({ onGuardar }: { onGuardar: (nombre: string, tipo: 'vacaci
 }
 
 function NotaModal({
-  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onCambiarHorario, onAgregarSubitem, onToggleSubitem, onBorrarSubitem, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
+  nota, categorias, onClose, onGuardarTexto, onCambiarTipo, onCambiarHorario, onAgregarSubitem, onToggleSubitem, onEditarSubitem, onBorrarSubitem, onPosponer, onRepetir, onBorrar, onAdjuntoSubido, onAdjuntoBorrado,
 }: {
   nota: Nota
   categorias: TipoCategoria[]
@@ -1122,6 +1127,7 @@ function NotaModal({
   onCambiarHorario: (horaInicio: string, horaFin: string, modalidad: Modalidad | '') => void
   onAgregarSubitem: (texto: string) => void
   onToggleSubitem: (subId: string) => void
+  onEditarSubitem: (subId: string, texto: string) => void
   onBorrarSubitem: (subId: string) => void
   onPosponer: (nuevaFecha: string) => void
   onRepetir: (tipo: RecurrenciaTipo, cantidad: number, diasHabiles: number) => void
@@ -1244,13 +1250,21 @@ function NotaModal({
             {(nota.items ?? []).map(sub => (
               <div key={sub.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                 <input type="checkbox" checked={sub.hecho} onChange={() => onToggleSubitem(sub.id)} style={{ marginTop: 3, cursor: 'pointer' }} />
-                <span style={{
-                  flex: 1, fontSize: 12.5, wordBreak: 'break-word',
-                  textDecoration: sub.hecho ? 'line-through' : 'none',
-                  color: sub.hecho ? '#b0b2c4' : 'var(--fg)',
-                }}>
-                  {sub.texto}
-                </span>
+                <input
+                  defaultValue={sub.texto}
+                  maxLength={200}
+                  onBlur={e => {
+                    const t = e.target.value.trim()
+                    if (t && t !== sub.texto) onEditarSubitem(sub.id, t)
+                    else e.target.value = sub.texto
+                  }}
+                  onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                  style={{
+                    flex: 1, fontSize: 12.5, fontFamily: 'inherit', background: 'transparent', border: 'none', outline: 'none', padding: 0,
+                    textDecoration: sub.hecho ? 'line-through' : 'none',
+                    color: sub.hecho ? '#b0b2c4' : 'var(--fg)',
+                  }}
+                />
                 <button onClick={() => onBorrarSubitem(sub.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: '#b0b2c4', padding: 0, lineHeight: 1 }}>×</button>
               </div>
             ))}
@@ -1354,10 +1368,10 @@ function NotaModal({
         <div style={{ borderTop: '1px solid var(--rule)', paddingTop: 14, marginBottom: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: posponiendo ? 8 : 0 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: '#8e91b0', textTransform: 'uppercase', letterSpacing: '.04em' }}>
-              Posponer
+              Cambiar fecha
             </span>
             <button onClick={() => setPosponiendo(v => !v)} className="btn" style={{ fontSize: 11, padding: '4px 10px' }}>
-              {posponiendo ? 'Cancelar' : '⏰ Posponer'}
+              {posponiendo ? 'Cancelar' : '⏰ Cambiar fecha'}
             </button>
           </div>
           {posponiendo && (
@@ -1367,7 +1381,7 @@ function NotaModal({
               <button onClick={() => posponerDias(7)} className="btn" style={{ fontSize: 11, padding: '4px 10px' }}>+1 semana</button>
               <input
                 type="date"
-                min={toIso(new Date())}
+                defaultValue={nota.fecha}
                 onChange={e => { if (e.target.value) { onPosponer(e.target.value); setPosponiendo(false) } }}
                 style={{ fontSize: 11, padding: '4px 6px', borderRadius: 4, border: '1px solid var(--rule)' }}
               />
