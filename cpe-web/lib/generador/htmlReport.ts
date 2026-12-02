@@ -735,7 +735,9 @@ table.t .tot td{background:rgba(181,97,26,.05);font-weight:700;color:var(--naran
 
 </div>
 
-${datos.evolucion_stock && datos.evolucion_stock.length > 0 ? `
+${datos.evolucion_stock && datos.evolucion_stock.length > 0 ? (() => {
+  const tieneCompra = datos.evolucion_stock!.some(e => e.compra_crudo_m3)
+  return `
 <!-- EVOLUCIÓN DE STOCK ET / PC-KK -->
 <div class="sec">Evolución de Stock</div>
 <div class="card-full">
@@ -746,32 +748,35 @@ ${datos.evolucion_stock && datos.evolucion_stock.length > 0 ? `
   <table class="t">
     <thead><tr>
       <th>Área</th><th>Stock (m³)</th><th>Producción (m³)</th><th>Merma (m³)</th>
-      <th>Entrega In Kind (m³)</th><th>Venta (m³)</th><th>Saldo estimado al cierre (m³)</th>
+      <th>Entrega In Kind (m³)</th>${tieneCompra ? '<th>Compra de Crudo (m³)</th>' : ''}<th>Venta (m³)</th><th>Saldo estimado al cierre (m³)</th>
     </tr></thead>
     <tbody>
-      ${datos.evolucion_stock.map(e => `
+      ${datos.evolucion_stock!.map(e => `
       <tr>
         <td>${esc(e.area)}</td>
         <td>${fN(e.stock_inicial_m3)}</td>
         <td>${fN(e.produccion_m3)}</td>
         <td>${fN(e.merma_m3)}</td>
         <td>${fN(e.entrega_in_kind_m3)}</td>
+        ${tieneCompra ? `<td>${e.compra_crudo_m3 ? fN(e.compra_crudo_m3) : '—'}</td>` : ''}
         <td>${fN(e.venta_m3)}</td>
         <td><b>${fN(e.saldo_estimado_m3)}</b></td>
       </tr>`).join('')}
       <tr style="border-top:2px solid var(--fg)">
         <td><b>Total</b></td>
-        <td><b>${fN(datos.evolucion_stock.reduce((s, e) => s + e.stock_inicial_m3, 0))}</b></td>
-        <td><b>${fN(datos.evolucion_stock.reduce((s, e) => s + e.produccion_m3, 0))}</b></td>
-        <td><b>${fN(datos.evolucion_stock.reduce((s, e) => s + e.merma_m3, 0))}</b></td>
-        <td><b>${fN(datos.evolucion_stock.reduce((s, e) => s + e.entrega_in_kind_m3, 0))}</b></td>
-        <td><b>${fN(datos.evolucion_stock.reduce((s, e) => s + e.venta_m3, 0))}</b></td>
-        <td><b>${fN(datos.evolucion_stock.reduce((s, e) => s + e.saldo_estimado_m3, 0))}</b></td>
+        <td><b>${fN(datos.evolucion_stock!.reduce((s, e) => s + e.stock_inicial_m3, 0))}</b></td>
+        <td><b>${fN(datos.evolucion_stock!.reduce((s, e) => s + e.produccion_m3, 0))}</b></td>
+        <td><b>${fN(datos.evolucion_stock!.reduce((s, e) => s + e.merma_m3, 0))}</b></td>
+        <td><b>${fN(datos.evolucion_stock!.reduce((s, e) => s + e.entrega_in_kind_m3, 0))}</b></td>
+        ${tieneCompra ? `<td><b>${fN(datos.evolucion_stock!.reduce((s, e) => s + (e.compra_crudo_m3 ?? 0), 0))}</b></td>` : ''}
+        <td><b>${fN(datos.evolucion_stock!.reduce((s, e) => s + e.venta_m3, 0))}</b></td>
+        <td><b>${fN(datos.evolucion_stock!.reduce((s, e) => s + e.saldo_estimado_m3, 0))}</b></td>
       </tr>
     </tbody>
   </table>
 </div>
-` : ''}
+`
+})() : ''}
 
 <!-- DETALLE GAS -->
 <div class="sec">Detalle por Área — Gas</div>

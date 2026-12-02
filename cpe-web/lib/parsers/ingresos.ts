@@ -52,6 +52,7 @@ export interface StockAreaEvolucion {
   produccion_m3: number
   merma_m3: number
   entrega_in_kind_m3: number
+  compra_crudo_m3?: number
   venta_m3: number
   saldo_estimado_m3: number
 }
@@ -534,21 +535,38 @@ export async function parsearIngresosExcel(file: File): Promise<DatosIngresos> {
 // Vive en la hoja del mes en curso, cuyo nombre cambia todos los meses
 // (p.ej. "2026-09") -- se busca por contenido en TODAS las hojas en vez de
 // por nombre fijo. Bloque: fila de encabezado (áreas en col B/C), después
-// Stock / Producción / Merma / Entrega In Kind / Venta / Saldo estimado.
+function sinAcentos(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '')
+}
+
+// Stock / Producción / Merma / Entrega In Kind / (Compra de Crudo, opcional
+// -- agregada dic-2026) / Venta / Saldo estimado. Las filas se ubican por
+// etiqueta (columna A) subiendo desde "Saldo estimado al cierre" hasta
+// "Stock", en vez de asumir una distancia fija entre ambas -- así no se
+// rompe si se agrega o quita una fila intermedia (como "Compra de Crudo").
 function parsearEvolucionStock(wb: ExcelJS.Workbook): StockAreaEvolucion[] {
   for (const ws of wb.worksheets) {
     const data = worksheetToGrid(ws)
     const saldoRow = data.findIndex(row => String(row?.[0] ?? '').toLowerCase().includes('saldo estimado al cierre'))
-    if (saldoRow < 6) continue // no hay lugar arriba para las 6 filas del bloque
+    if (saldoRow < 2) continue
 
-    const headerRow = saldoRow - 6
-    const stockRow = saldoRow - 5
-    const prodRow = saldoRow - 4
-    const mermaRow = saldoRow - 3
-    const inKindRow = saldoRow - 2
-    const ventaRow = saldoRow - 1
+    const filaPorEtiqueta: Record<string, number> = {}
+    let stockRow = -1
+    for (let r = saldoRow - 1; r >= 0 && r >= saldoRow - 20; r--) {
+      const etiqueta = sinAcentos(String(data[r]?.[0] ?? '').trim().toLowerCase())
+      if (!etiqueta) continue
+      filaPorEtiqueta[etiqueta] = r
+      if (etiqueta === 'stock') { stockRow = r; break }
+    }
+    if (stockRow < 0) continue
+    const headerRow = stockRow - 1
 
-    if (String(data[stockRow]?.[0] ?? '').trim().toLowerCase() !== 'stock') continue
+    const prodRow = filaPorEtiqueta['produccion']
+    const mermaRow = filaPorEtiqueta['merma']
+    const inKindRow = filaPorEtiqueta['entrega in kind']
+    const compraRow = filaPorEtiqueta['compra de crudo']
+    const ventaRow = filaPorEtiqueta['venta']
+    if (prodRow == null || mermaRow == null || inKindRow == null || ventaRow == null) continue
 
     const areas: StockAreaEvolucion[] = []
     for (const col of [1, 2] as const) {
@@ -560,6 +578,7 @@ function parsearEvolucionStock(wb: ExcelJS.Workbook): StockAreaEvolucion[] {
         produccion_m3:       num(data[prodRow]?.[col]),
         merma_m3:            num(data[mermaRow]?.[col]),
         entrega_in_kind_m3:  num(data[inKindRow]?.[col]),
+        compra_crudo_m3:     compraRow != null ? num(data[compraRow]?.[col]) : undefined,
         venta_m3:            num(data[ventaRow]?.[col]),
         saldo_estimado_m3:   num(data[saldoRow]?.[col]),
       })
