@@ -36,7 +36,12 @@ function fmtDate(d: Date | null): string {
   return `${MESES[d.getUTCMonth()]}-${String(d.getUTCFullYear()).slice(2)}`
 }
 
-const MESES10 = ['Ene-26', 'Feb-26', 'Mar-26', 'Abr-26', 'May-26', 'Jun-26', 'Jul-26', 'Ago-26', 'Sep-26', 'Oct-26']
+// Lista de meses del período -- antes era una constante fija de 10 meses
+// (ene-oct 2026), lo que no dejaba agregar un mes nuevo (p.ej. noviembre)
+// sin tocar código. Ahora se completa dinámicamente al entrar a
+// generarReporteComercialHTML() con los meses reales que trajo el Excel
+// (d.serieBrent.meses), así que crece solo cuando el Excel trae más columnas.
+let MESES10: string[] = []
 
 type TabEntry = { key: string; label: string; icon: string; html: string; chartJs: string | null }
 
@@ -146,8 +151,9 @@ function buildBrent(d: DatosComercial): { html: string; chartJs: string } {
   const rowsFor = (serie: (number | null)[], color: string, label: string) =>
     `<tr><td style="color:${color};font-weight:800">${label}</td>${serie.map(v => `<td class="r" style="font-weight:600">${v !== null ? fmtNum(v) : '—'}</td>`).join('')}</tr>`
   const header = s.meses.map(m => `<th class="r">${m}</th>`).join('')
+  const rango = s.meses.length ? `${s.meses[0]} – ${s.meses[s.meses.length - 1]}` : ''
   const html = `
-<p class="intro">Evolución mensual de precios de referencia y precio neto por área, enero–octubre 2026.</p>
+<p class="intro">Evolución mensual de precios de referencia y precio neto por área, ${rango}.</p>
 <div class="card" style="padding:16px;margin-bottom:12px">
   <div style="position:relative;height:260px"><canvas id="chart-brentfull"></canvas></div>
 </div>
@@ -245,8 +251,9 @@ function buildAreas(d: DatosComercial): { html: string; chartJs: string } {
 <div class="mono" style="margin-bottom:16px">${formulas}</div>`
   }
 
+  const rangoAreas = MESES10.length ? `${MESES10[0]} – ${MESES10[MESES10.length - 1]}` : ''
   const html = `
-<p class="intro">Precio neto por yacimiento, enero–octubre 2026 (RCLV solo hasta agosto).</p>
+<p class="intro">Precio neto por yacimiento, ${rangoAreas} (RCLV solo hasta agosto).</p>
 <div class="card" style="padding:16px;margin-bottom:16px">
   <div style="position:relative;height:240px"><canvas id="chart-areas"></canvas></div>
 </div>
@@ -644,6 +651,7 @@ tr:last-child td{border-bottom:none}
 `
 
 export function generarReporteComercialHTML(d: DatosComercial): string {
+  MESES10 = d.serieBrent.meses
   const resumen = buildResumen(d)
   const brent = buildBrent(d)
   const areas = buildAreas(d)

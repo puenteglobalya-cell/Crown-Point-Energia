@@ -268,14 +268,18 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   const notaRevision1 = str(cellOf(wsResumen, 20, 1))
   const notaRevision2 = str(cellOf(wsResumen, 21, 1))
 
-  // ---------------- PRECIOS: Brent mensual (filas 3-12) ----------------
+  // ---------------- PRECIOS: Brent mensual (filas 3-14, ene-dic) ----------------
+  // El Excel trae las 12 filas de mes siempre precargadas (col A), aunque
+  // todavía no tengan precio cargado -- se leen todas y numOrNull() deja
+  // null lo que falte, así un mes nuevo (p.ej. noviembre) aparece solo con
+  // completar su fila, sin tocar código.
   const meses: string[] = []
   const iceBrent: (number | null)[] = []
   const etLtPq: (number | null)[] = []
   const pcKk: (number | null)[] = []
   const chPpc: (number | null)[] = []
   const rclv: (number | null)[] = []
-  for (let r = 3; r <= 12; r++) {
+  for (let r = 3; r <= 14; r++) {
     const mesCell = cellOf(wsPrecios, r, 1)
     if (!(mesCell instanceof Date)) continue
     meses.push(mesLabel(mesCell))
@@ -290,6 +294,14 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
   for (let i = 8; i < rclv.length; i++) rclv[i] = null
 
   // ---------------- PRECIOS: por área y producto (filas 21-28) ----------------
+  // La cantidad de columnas de mes se cuenta en su propio encabezado (fila
+  // 20, desde la col C) en vez de un tope fijo -- puede traer menos meses
+  // cargados que el bloque Brent de arriba si todavía no se agregó la
+  // columna del mes nuevo ahí. La columna "Fórmula vigente" siempre queda
+  // 2 columnas después del último mes (hay una columna en blanco de por medio).
+  let ultimaColMes = 2
+  while (cellOf(wsPrecios, 20, ultimaColMes + 1) !== null) ultimaColMes++
+  const colFormula = ultimaColMes + 2
   type AreaRowRaw = { area: string; producto: string; precios: (number | null)[]; formula: string }
   const areaRowsRaw: AreaRowRaw[] = []
   for (let r = 21; r <= 28; r++) {
@@ -297,8 +309,8 @@ export async function parsearComercialExcel(file: File): Promise<DatosComercial>
     if (!area) continue
     const producto = str(cellOf(wsPrecios, r, 2))
     const precios: (number | null)[] = []
-    for (let c = 3; c <= 12; c++) precios.push(numOrNull(cellOf(wsPrecios, r, c)))
-    const formula = str(cellOf(wsPrecios, r, 14))
+    for (let c = 3; c <= ultimaColMes; c++) precios.push(numOrNull(cellOf(wsPrecios, r, c)))
+    const formula = str(cellOf(wsPrecios, r, colFormula))
     areaRowsRaw.push({ area, producto, precios, formula })
   }
 
