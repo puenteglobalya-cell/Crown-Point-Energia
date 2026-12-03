@@ -74,10 +74,13 @@ function buildResumen(d: DatosComercial): { html: string; chartJs: string } {
   const ranked = [...d.gestiones].sort((a, b) => b.total - a.total)
   const top = ranked[0]
   const nuevas = d.gestiones.filter(g => esNuevaActividad(g.nombre))
-  const narrativa = `Este año el área Comercial llevó adelante ${d.gestiones.length} gestiones: renegoció contratos, cerró nuevos acuerdos de venta y buscó ahorros en la operación. En conjunto, estas gestiones representan un beneficio de ${fmtUsd(d.impactoTotal, 'MM')} para la compañía: ${fmtUsd(d.impacto2026, 'MM')} ya ganados este año y ${fmtUsd(d.impacto2027, 'MM')} más que se esperan el año que viene. La gestión que más valor generó fue "${esc(top?.nombre ?? '')}", con un beneficio de ${fmtUsd(top?.total ?? 0, 'K', 1)}.${nuevas.length ? ` De estas, ${nuevas.map(g => `"${esc(g.nombre)}"`).join(' y ')} son negocios nuevos para la compañía, no renegociaciones de contratos existentes.` : ''}`
+  const narrativa = `Este año el área Comercial llevó adelante <strong>${d.gestiones.length} gestiones</strong>: renegoció contratos, cerró nuevos acuerdos de venta y buscó ahorros en la operación.<br><br>` +
+    `En conjunto, representan un beneficio de <strong>${fmtUsd(d.impactoTotal, 'MM')}</strong> para la compañía — <strong>${fmtUsd(d.impacto2026, 'MM')}</strong> ya ganados este año y <strong>${fmtUsd(d.impacto2027, 'MM')}</strong> más que se esperan el año que viene.<br><br>` +
+    `La gestión que más valor generó fue <strong>"${esc(top?.nombre ?? '')}"</strong>, con un beneficio de ${fmtUsd(top?.total ?? 0, 'K', 1)}.` +
+    (nuevas.length ? `<br><br>De estas, ${nuevas.map(g => `<strong>"${esc(g.nombre)}"</strong>`).join(' y ')} ${nuevas.length > 1 ? 'son negocios nuevos' : 'es un negocio nuevo'} para la compañía, no renegociaciones de contratos existentes.` : '')
 
   const html = `
-<p class="intro" style="font-size:17px">${narrativa}</p>
+<p class="intro intro-narrativa">${narrativa}</p>
 <div class="grid4" style="margin-bottom:16px">
   <div class="card-l"><div class="lbl">Impacto 2026</div><div class="big" style="font-size:26px">${fmtUsd(d.impacto2026, 'MM')}</div></div>
   <div class="card-l"><div class="lbl">Impacto 2027 (proyectado)</div><div class="big" style="font-size:26px">${fmtUsd(d.impacto2027, 'MM')}</div></div>
@@ -601,6 +604,8 @@ body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-p
 .lbl{font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;font-weight:700}
 .mono{font-family:var(--font-mono);font-size:14px;background:var(--surface-1);border:0.5px solid var(--border);border-radius:var(--radius);padding:7px 10px;color:var(--text-primary);margin:8px 0}
 .intro{color:var(--text-primary);font-size:16px;line-height:1.8;margin-bottom:18px}
+.intro-narrativa{max-width:760px;font-size:17px;line-height:1.85}
+.intro-narrativa strong{color:var(--navy)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
