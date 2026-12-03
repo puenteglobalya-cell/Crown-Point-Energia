@@ -492,24 +492,12 @@ function buildCampGas(d: DatosComercial): string {
 </div>`
 }
 
-function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string } {
+function buildAlianza(d: DatosComercial): { html: string; chartJs: string } {
   const a = d.alianza
   const chartMonths = a.porMes.map(m => m.etiqueta)
   const chartGan = a.porMes.map(m => Math.round(m.ganancia * 100) / 100)
-  const alianzaRows = a.porMes.map(m => `<tr><td class="b">${esc(m.etiqueta)}</td><td class="r mu">${m.actas}</td><td class="r">${fmtNum(m.m3, 2)}</td><td class="r ${m.ganancia >= 0 ? 'pos' : 'neg'} b">${fmtUsd(m.ganancia, '', 0)}</td></tr>`).join('')
-  void alianzaRows
-
-  const cgc = d.cgc
-  const cgcLabels = cgc.porMes.map(m => m.etiqueta)
-  const cgcValues = cgc.porMes.map(m => Math.round(m.usd * 100) / 100)
-
-  const petro = d.petrominera
 
   const html = `
-<p class="intro">Cuatro gestiones de apoyo, cada una independiente. El detalle valorizado consolidado está en la solapa Resumen Ejecutivo.</p>
-
-<div class="card" style="padding:4px 20px 20px;margin-bottom:20px;border:1.5px solid var(--border-strong)">
-<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">Alianza Petrolera — Compra/venta gasolina El Tordillo</div>
 <p class="intro">Compra/venta de gasolina El Tordillo con Alianza Petrolera — agrupado por mes de entrega (actas con la misma fecha se consolidan).</p>
 <div class="grid3" style="margin-bottom:12px">
   <div style="text-align:center" class="card"><div class="lbl">Actas</div><div style="font-size:22px;font-weight:500">${fmtNum(a.actasTotal, 0)}</div></div>
@@ -519,11 +507,23 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
 <div class="card" style="padding:16px">
   <div style="position:relative;height:220px"><canvas id="chart-alianza"></canvas></div>
 </div>
-<div style="font-size:11px;color:var(--text-muted);margin-top:8px">Las actas de nov-dic 2026 repiten volumen sin fecha de acta real — son una proyección a confirmar, no actas firmadas todavía.</div>
-</div>
+<div style="font-size:11px;color:var(--text-muted);margin-top:8px">Las actas de nov-dic 2026 repiten volumen sin fecha de acta real — son una proyección a confirmar, no actas firmadas todavía.</div>`
 
-<div class="card" style="padding:4px 20px 20px;margin-bottom:20px;border:1.5px solid var(--border-strong)">
-<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">Venta de Agua a CGC</div>
+  const chartJs = `
+new Chart(document.getElementById('chart-alianza'),{
+  type:'bar',
+  data:{labels:${JSON.stringify(chartMonths)},datasets:[{label:'Ganancia (US$)',data:${JSON.stringify(chartGan)},backgroundColor:${JSON.stringify(chartGan.map(g => (g >= 0 ? '#5C8700' : '#B33B2E')))},borderRadius:4}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
+});`
+  return { html, chartJs }
+}
+
+function buildCgc(d: DatosComercial): { html: string; chartJs: string } {
+  const cgc = d.cgc
+  const cgcLabels = cgc.porMes.map(m => m.etiqueta)
+  const cgcValues = cgc.porMes.map(m => Math.round(m.usd * 100) / 100)
+
+  const html = `
 <p class="intro">Venta de agua a CGC desde PC-KK — reduce el OPEX de inyección de agua. Acuerdo firmado, plazo 5 años (05-may-2026 a 04-may-2031). Caudal operativo desde octubre 2026.</p>
 <div class="grid4" style="margin-bottom:12px">
   <div class="card"><div class="lbl">Precio</div><div class="big">2,01</div><div style="font-size:12px;color:var(--text-secondary)">us$/m³ + IVA</div></div>
@@ -533,43 +533,51 @@ function buildOtrosIngresos(d: DatosComercial): { html: string; chartJs: string 
 </div>
 <div class="card" style="padding:16px">
   <div style="position:relative;height:220px"><canvas id="chart-cgc"></canvas></div>
-</div>
-</div>
-
-<div class="card" style="padding:4px 20px 20px;margin-bottom:12px;border:1.5px solid var(--border-strong)">
-<div class="st" style="margin-left:-16px;margin-right:-20px;margin-top:0">CAPEX y Petrominera — Servicios de apoyo (ET/LT-PQ)</div>
-<p class="intro">Dos servicios fijos de apoyo a la operación en ET/LT-PQ: CAPEX (mantenimiento y transporte, costo constante todo el año) y Petrominera (comercialización, fee fijo + transporte variable según despacho).</p>
-<div class="grid4" style="margin-bottom:12px">
-  <div class="card"><div class="lbl">CAPEX — mensual</div><div class="big">${fmtUsd(d.capex.totalMensual, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">constante</div></div>
-  <div class="card"><div class="lbl">Petrominera — promedio mensual</div><div class="big">${fmtUsd(petro.totalAnual / 12, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">fee US$2.500 + transporte variable</div></div>
-  <div class="card-r"><div class="lbl">CAPEX — total anual</div><div class="big">${fmtUsd(d.capex.totalAnual, 'K', 1)}</div></div>
-  <div class="card-r"><div class="lbl">Petrominera — total anual</div><div class="big">${fmtUsd(petro.totalAnual, 'K', 1)}</div></div>
-</div>
-<div class="card" style="padding:16px;margin-bottom:12px">
-  <div style="position:relative;height:220px"><canvas id="chart-apoyo"></canvas></div>
-</div>
-<div style="font-size:11px;color:var(--text-muted)">CAPEX: US$ ${fmtNum(d.capex.totalMensual, 0)}/mes × 12 = ${fmtUsd(d.capex.totalAnual, 'K', 1)}/año. Petrominera: fee fijo + US$${fmtNum(1.2)}/m³ de transporte según volumen real despachado cada mes — total anual ${fmtUsd(petro.totalAnual, 'K', 1)}.</div>
 </div>`
 
   const chartJs = `
-new Chart(document.getElementById('chart-alianza'),{
-  type:'bar',
-  data:{labels:${JSON.stringify(chartMonths)},datasets:[{label:'Ganancia (US$)',data:${JSON.stringify(chartGan)},backgroundColor:${JSON.stringify(chartGan.map(g => (g >= 0 ? '#5C8700' : '#B33B2E')))},borderRadius:4}]},
-  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
-});
-
 new Chart(document.getElementById('chart-cgc'),{
   type:'bar',
   data:{labels:${JSON.stringify(cgcLabels)},datasets:[{label:'Ingreso (US$)',data:${JSON.stringify(cgcValues)},backgroundColor:'#4E7EC4',borderRadius:3}]},
   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
-});
+});`
+  return { html, chartJs }
+}
 
-new Chart(document.getElementById('chart-apoyo'),{
+function buildCapex(d: DatosComercial): string {
+  const c = d.capex
+  return `
+<p class="intro">CAPEX de mantenimiento y transporte en ET/LT-PQ — costo fijo, constante todo el año.</p>
+<div class="grid4" style="margin-bottom:12px">
+  <div class="card"><div class="lbl">Mantenimiento</div><div class="big">${fmtUsd(c.mantenimiento, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">mensual</div></div>
+  <div class="card"><div class="lbl">Transporte</div><div class="big">${fmtUsd(c.transporteUsd, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">${fmtNum(c.transporteM3, 0)} m³ × US$${fmtNum(c.usdM3, 2)}/m³</div></div>
+  <div class="card-r"><div class="lbl">Total mensual</div><div class="big">${fmtUsd(c.totalMensual, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">constante</div></div>
+  <div class="card-r"><div class="lbl">Total anual</div><div class="big">${fmtUsd(c.totalAnual, 'K', 1)}</div></div>
+</div>
+<div style="font-size:11px;color:var(--text-muted)">US$ ${fmtNum(c.totalMensual, 0)}/mes × 12 = ${fmtUsd(c.totalAnual, 'K', 1)}/año.</div>`
+}
+
+function buildPetrominera(d: DatosComercial): { html: string; chartJs: string } {
+  const petro = d.petrominera
+
+  const html = `
+<p class="intro">Petrominera — comercialización en ET/LT-PQ: fee fijo mensual + transporte variable según volumen real despachado.</p>
+<div class="grid4" style="margin-bottom:12px">
+  <div class="card"><div class="lbl">Promedio mensual</div><div class="big">${fmtUsd(petro.totalAnual / 12, '', 0)}</div><div style="font-size:12px;color:var(--text-secondary)">fee US$2.500 + transporte variable</div></div>
+  <div class="card-r"><div class="lbl">Total anual</div><div class="big">${fmtUsd(petro.totalAnual, 'K', 1)}</div></div>
+</div>
+<div class="card" style="padding:16px;margin-bottom:12px">
+  <div style="position:relative;height:220px"><canvas id="chart-petrominera"></canvas></div>
+</div>
+<div style="font-size:11px;color:var(--text-muted)">Fee fijo + US$${fmtNum(1.2)}/m³ de transporte según volumen real despachado cada mes — total anual ${fmtUsd(petro.totalAnual, 'K', 1)}.</div>`
+
+  const chartJs = `
+new Chart(document.getElementById('chart-petrominera'),{
+  type:'bar',
   data:{labels:${JSON.stringify(petro.porMes.map(m => m.etiqueta))},datasets:[
-    {type:'bar',label:'Petrominera (US$)',data:${JSON.stringify(petro.porMes.map(m => Math.round(m.total * 100) / 100))},backgroundColor:'#1A2B4C',borderRadius:3},
-    {type:'line',label:'CAPEX (US$, constante)',data:${JSON.stringify(petro.porMes.map(() => d.capex.totalMensual))},borderColor:'#A37F2C',borderWidth:2.5,pointRadius:0,borderDash:[6,4],tension:0},
+    {label:'Petrominera (US$)',data:${JSON.stringify(petro.porMes.map(m => Math.round(m.total * 100) / 100))},backgroundColor:'#1A2B4C',borderRadius:3},
   ]},
-  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:14,font:{size:13}}}}}
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
 });`
   return { html, chartJs }
 }
@@ -646,7 +654,9 @@ export function generarReporteComercialHTML(d: DatosComercial): string {
   const resumen = buildResumen(d)
   const brent = buildBrent(d)
   const areas = buildAreas(d)
-  const otros = buildOtrosIngresos(d)
+  const alianza = buildAlianza(d)
+  const cgc = buildCgc(d)
+  const petrominera = buildPetrominera(d)
 
   const TABS: TabEntry[] = [
     { key: 'resumen', label: 'Resumen Ejecutivo', icon: 'ti-map-pin', html: resumen.html, chartJs: resumen.chartJs },
@@ -655,9 +665,10 @@ export function generarReporteComercialHTML(d: DatosComercial): string {
     { key: 'transporte-tdf', label: 'Transporte TDF→PCKK', icon: 'ti-truck', html: buildTransporteTdf(d), chartJs: null },
     { key: 'acuerdo-pae', label: 'Acuerdo PAE / YPF', icon: 'ti-file-text', html: buildAcuerdoPaeYpf(d), chartJs: null },
     ...(d.pilgrim ? [{ key: 'pilgrim', label: 'Pilgrim (en evaluación)', icon: 'ti-flask', html: buildPilgrim(d), chartJs: null }] : []),
-    { key: 'ahorrogas', label: 'Ahorro Gas', icon: 'ti-coin', html: buildAhorroGas(d), chartJs: null },
-    { key: 'campgas', label: 'Campaña Gas', icon: 'ti-chart-candle', html: buildCampGas(d), chartJs: null },
-    { key: 'otros-ingresos', label: 'Otros Ingresos', icon: 'ti-coin', html: otros.html, chartJs: otros.chartJs },
+    { key: 'alianza', label: 'Alianza Petrolera', icon: 'ti-coin', html: alianza.html, chartJs: alianza.chartJs },
+    { key: 'cgc', label: 'Venta de Agua a CGC', icon: 'ti-droplet', html: cgc.html, chartJs: cgc.chartJs },
+    { key: 'capex', label: 'CAPEX', icon: 'ti-tool', html: buildCapex(d), chartJs: null },
+    { key: 'petrominera', label: 'Petrominera', icon: 'ti-truck-delivery', html: petrominera.html, chartJs: petrominera.chartJs },
   ]
 
   const tabBtns = TABS.map((t, i) => `<button class="tab${i === 0 ? ' active' : ''}" data-key="${t.key}" onclick="show('${t.key}',this)"><i class="ti ${t.icon}" style="font-size:13px;vertical-align:-1px;margin-right:4px"></i>${t.label}</button>`).join('\n')
