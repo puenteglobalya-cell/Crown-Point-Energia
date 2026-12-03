@@ -14,6 +14,15 @@ function fmtNum(v: number | null | undefined, dec = 2): string {
   return v.toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec })
 }
 
+// A diferencia de fmtNum, siempre muestra la misma cantidad de decimales
+// (fmtNum oculta los decimales en valores enteros, lo que en una tabla con
+// una columna mixta de enteros y no-enteros -- como Brent/Ajuste/Precio
+// de la comparación YPF -- se ve inconsistente: "2" al lado de "-2,50").
+function fmtFijo(v: number | null | undefined, dec = 2): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return ''
+  return v.toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec })
+}
+
 function fmtUsd(v: number | null | undefined, unit: 'K' | 'MM' | '' = 'K', dec = 1): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '—'
   if (unit === 'K') return `US$ ${fmtNum(v / 1000, dec)}K`
@@ -328,7 +337,7 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
   const bloquesMeses = y.meses.map(mes => {
     const rows = mes.tabla.map(row => {
       const isFinal = row.concepto === 'Precio Final'
-      const fmt = (v: number) => row.esPct ? `${fmtNum(v * 100, 2)}%` : fmtNum(v)
+      const fmt = (v: number) => row.esPct ? `${fmtFijo(v * 100, 2)}%` : fmtFijo(v, 2)
       return `<tr${isFinal ? ' style="background:var(--bg-accent)"' : ''}><td${isFinal ? ' class="b"' : ''}>${esc(row.concepto)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.mercadoET)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.mercadoPAE)}</td><td class="r${isFinal ? ' b' : ''}">${fmt(row.ypf)}</td></tr>`
     }).join('')
     return `
@@ -337,8 +346,8 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
     <span style="font-size:14px;font-weight:700;color:var(--navy)">${esc(mes.etiqueta)}</span>
     <span style="font-size:12px;color:var(--text-secondary)">Brent de referencia ese mes: ${fmtNum(mes.brentPromedio)} us$/bbl · ${fmtNum(mes.volET, 0)} m³ a YPF · ${fmtNum(mes.volPAE, 0)} m³ de referencia</span>
   </div>
-  <table><tr><th>Concepto</th><th class="r">Precio de mercado — ET-LT-PQ</th><th class="r">Precio de mercado — PC-KK (PAE)</th><th class="r">Acuerdo YPF (cerrado)</th></tr>${rows}</table>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Aporte ET-LT-PQ (acuerdo YPF vs. mercado): ${fmtUsd(mes.aporteET, 'K', 1)}. Aporte PC-KK/PAE (acuerdo YPF vs. mercado): ${fmtUsd(mes.aportePAE, 'K', 1)}. Neto del mes: ${fmtUsd(mes.ganancia, 'K', 1)}.</div>
+  <table><tr><th>Concepto</th><th class="r">Precio de mercado — ET-LT-PQ</th><th class="r">Precio de mercado — PC-KK</th><th class="r">Acuerdo YPF (cerrado)</th></tr>${rows}</table>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Aporte ET-LT-PQ (acuerdo YPF vs. mercado): ${fmtUsd(mes.aporteET, 'K', 1)}. Aporte PC-KK (acuerdo YPF vs. mercado): ${fmtUsd(mes.aportePAE, 'K', 1)}. Neto del mes: ${fmtUsd(mes.ganancia, 'K', 1)}.</div>
 </div>`
   }).join('')
 
@@ -370,7 +379,7 @@ function buildAcuerdoPaeYpf(d: DatosComercial): string {
 </div>
 <div class="grid4" style="margin-bottom:16px">
   <div class="card"><div class="lbl">Volumen a YPF (ET-LT-PQ)</div><div class="big">${fmtNum(y.volET, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³ · octubre</div></div>
-  <div class="card"><div class="lbl">Volumen de referencia (PAE)</div><div class="big">${fmtNum(y.volPAE, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³ · octubre</div></div>
+  <div class="card"><div class="lbl">Volumen de referencia (PC-KK)</div><div class="big">${fmtNum(y.volPAE, 0)}</div><div style="font-size:12px;color:var(--text-secondary)">m³ · octubre</div></div>
   <div class="card"><div class="lbl">Neto — Octubre</div><div class="big">${fmtUsd(y.gananciaOct, 'K', 1)}</div></div>
   <div class="card-g"><div class="lbl">Neto — Noviembre</div><div class="big">${fmtUsd(y.gananciaNov, 'K', 1)}</div></div>
 </div>
@@ -390,7 +399,7 @@ function buildPilgrim(d: DatosComercial): string {
     const usdVenta = precioFinal * p.bbl
     const ganancia = usdVenta - p.usdCompra
     const esCentro = delta === 0
-    return `<tr${esCentro ? ' style="background:var(--bg-accent)"' : ''}><td${esCentro ? ' class="b"' : ''}>${fmtNum(brent, 1)}${esCentro ? ' <span class="mu" style="font-size:11px">(base)</span>' : ''}</td><td class="r${esCentro ? ' b' : ''}">${fmtNum(precioFinal)}</td><td class="r${esCentro ? ' b' : ''}">${fmtUsd(ganancia, 'K', 1)}</td></tr>`
+    return `<tr${esCentro ? ' style="background:var(--bg-accent)"' : ''}><td${esCentro ? ' class="b"' : ''}>${fmtFijo(brent, 2)}${esCentro ? ' <span class="mu" style="font-size:11px">(base)</span>' : ''}</td><td class="r${esCentro ? ' b' : ''}">${fmtFijo(precioFinal, 2)}</td><td class="r${esCentro ? ' b' : ''}">${fmtUsd(ganancia, 'K', 1)}</td></tr>`
   }).join('')
 
   return `
