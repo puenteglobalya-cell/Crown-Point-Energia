@@ -209,19 +209,12 @@ function buildAreas(d: DatosComercial): { html: string; chartJs: string } {
 
   type Columna = { label: string; precios: (number | null)[]; formula: string; nota?: string }
   const petroleoCols: Columna[] = []
-  const gasCols: Columna[] = []
 
   for (const area of d.areas as AreaPrecio[]) {
     const petro = area.productos[0]
     chartDatasets.push({ area: area.area, precios: petro.precios, color: colors[area.area] ?? '#1A2B4C' })
     const label = area.area === 'RCLV' ? `${area.area} (*)` : area.area
     petroleoCols.push({ label, precios: petro.precios, formula: petro.formula })
-    for (const prod of area.productos.slice(1)) {
-      const octNota = area.area === 'ET/LT-PQ'
-        ? 'En octubre cae tanto el precio (pasa de tarifa de invierno a tarifa de verano, más baja) como el volumen disponible para la venta.'
-        : undefined
-      gasCols.push({ label: `${area.area} · ${prod.nombre.replace(/^Gas — /, '')}`, precios: prod.precios, formula: prod.formula, nota: octNota })
-    }
   }
 
   function tablaPivot(cols: Columna[]): string {
@@ -259,8 +252,6 @@ function buildAreas(d: DatosComercial): { html: string; chartJs: string } {
 </div>
 <div class="st">Petróleo — precio promedio por trimestre y yacimiento</div>
 ${tablaPivot(petroleoCols)}
-<div class="st">Gas — precio promedio por trimestre y yacimiento</div>
-${tablaPivot(gasCols)}
 <div style="font-size:11px;color:var(--text-muted);margin-top:-8px;margin-bottom:12px">(*) RCLV finalizó operaciones en agosto 2026.</div>`
   const chartJs = `
 new Chart(document.getElementById('chart-areas'),{
@@ -655,7 +646,6 @@ export function generarReporteComercialHTML(d: DatosComercial): string {
   const resumen = buildResumen(d)
   const brent = buildBrent(d)
   const areas = buildAreas(d)
-  const planGas = buildPlanGas(d)
   const otros = buildOtrosIngresos(d)
 
   const TABS: TabEntry[] = [
@@ -665,7 +655,6 @@ export function generarReporteComercialHTML(d: DatosComercial): string {
     { key: 'transporte-tdf', label: 'Transporte TDF→PCKK', icon: 'ti-truck', html: buildTransporteTdf(d), chartJs: null },
     { key: 'acuerdo-pae', label: 'Acuerdo PAE / YPF', icon: 'ti-file-text', html: buildAcuerdoPaeYpf(d), chartJs: null },
     ...(d.pilgrim ? [{ key: 'pilgrim', label: 'Pilgrim (en evaluación)', icon: 'ti-flask', html: buildPilgrim(d), chartJs: null }] : []),
-    { key: 'plangas', label: 'Plan Gas', icon: 'ti-flame', html: planGas.html, chartJs: planGas.chartJs },
     { key: 'ahorrogas', label: 'Ahorro Gas', icon: 'ti-coin', html: buildAhorroGas(d), chartJs: null },
     { key: 'campgas', label: 'Campaña Gas', icon: 'ti-chart-candle', html: buildCampGas(d), chartJs: null },
     { key: 'otros-ingresos', label: 'Otros Ingresos', icon: 'ti-coin', html: otros.html, chartJs: otros.chartJs },
