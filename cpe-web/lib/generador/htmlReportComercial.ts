@@ -639,12 +639,24 @@ tr:last-child td{border-bottom:none}
 .tl-dot{width:14px;height:14px;margin-top:6px;border-radius:50%;flex-shrink:0}
 .tl-body{flex:1;background:var(--surface-1);border-radius:8px;padding:12px 16px}
 .print-btn{position:fixed;bottom:20px;right:20px;background:var(--navy);color:white;border:none;border-radius:8px;padding:10px 18px;font-size:13px;font-weight:500;cursor:pointer;font-family:var(--font-sans);display:flex;align-items:center;gap:8px;box-shadow:0 4px 12px rgba(27,63,110,0.3);z-index:999}
+@page{size:A4 landscape;margin:10mm}
 @media print{
   .tabs{display:none}
   .hdr{background:#1A2B4C!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .content{display:block!important;padding:12px 18px}
+  .content{display:block!important;padding:12px 18px;page-break-after:always}
+  .content:last-child{page-break-after:auto}
   .print-btn{display:none}
-  body{background:white}
+  body{background:white;font-size:13px}
+  /* En pantalla las tablas anchas (12 meses, comparación YPF) viven dentro
+     de un contenedor con overflow-x:auto y scroll horizontal -- al imprimir
+     no hay scroll, así que lo que sobra del ancho de la hoja se recorta en
+     vez de mostrarse. Se achica la fuente y se fuerza overflow:visible para
+     que la tabla entera entre en el ancho impreso (A4 horizontal). */
+  table{font-size:10.5px}
+  th,td{padding:5px 6px}
+  .card,.card-l,.card-g,.card-r,.card-a{overflow:visible!important}
+  .st{page-break-after:avoid}
+  canvas{max-width:100%!important}
 }
 @media (max-width:640px){.grid4{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:1fr 1fr}}
 `
@@ -750,6 +762,18 @@ ${chartBuilders}
   const first='${TABS[0].key}';
   if(CHART_BUILDERS[first]){ CHART_BUILDERS[first](); CHART_BUILT[first]=true; }
 })();
+
+// Al imprimir se muestran TODAS las solapas a la vez (ver @media print), no
+// solo la activa -- así que hay que construir los gráficos de las solapas
+// que nunca se clickearon, y forzar un resize de los ya construidos: Chart.js
+// los dibujó con el ancho de pantalla y el evento "beforeprint" no dispara un
+// resize del canvas solo, por eso salían recortados en el PDF.
+window.addEventListener('beforeprint', function(){
+  Object.keys(CHART_BUILDERS).forEach(function(key){
+    if(!CHART_BUILT[key]){ CHART_BUILDERS[key](); CHART_BUILT[key]=true; }
+  });
+  Object.values(Chart.instances).forEach(function(c){ c.resize(); });
+});
 </script>
 </body>
 </html>
