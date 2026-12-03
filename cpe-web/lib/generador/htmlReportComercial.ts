@@ -604,7 +604,7 @@ body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-p
 .lbl{font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;font-weight:700}
 .mono{font-family:var(--font-mono);font-size:14px;background:var(--surface-1);border:0.5px solid var(--border);border-radius:var(--radius);padding:7px 10px;color:var(--text-primary);margin:8px 0}
 .intro{color:var(--text-primary);font-size:16px;line-height:1.8;margin-bottom:18px}
-.intro-narrativa{max-width:760px;font-size:17px;line-height:1.85}
+.intro-narrativa{max-width:1100px;font-size:17px;line-height:1.85}
 .intro-narrativa strong{color:var(--navy)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
