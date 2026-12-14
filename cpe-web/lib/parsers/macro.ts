@@ -64,25 +64,57 @@ function isContractCode(s: string): boolean {
 //   …
 //
 // Detection: month label on its own line + next line is a contract code.
+//
+// CME's current copy layout (Dec-2026) puts the quote cells on ONE
+// tab-separated line instead of one per line:
+//   JAN 2027
+//   NGF27
+//   opt
+//   3.875 <TAB> -0.096 (-2.42%) <TAB> 3.971 <TAB> 3.906 <TAB> … <TAB> 34,295
+//   06:07:55 CT
+//   14 Dec 2026
+// Fixed line offsets then read Last (3.875) or the date ("14 Dec 2026" → 14).
+// So we flatten every cell between this contract and the next one, in order,
+// and pick by cell position: Last, Change, Prior Settle, Open, High, Low, Vol.
+// Untraded months show "-" in Last/Change, which keeps the positions intact.
+const PRICE_RE = /^-?\d+(?:[.,]\d+)?$/
+const isQuoteCell = (c: string) => c === '-' || PRICE_RE.test(c) || /^UNCH\b/i.test(c)
+
+function parsePrice(cell: string | undefined): number {
+  if (!cell || !PRICE_RE.test(cell)) return 0
+  const v = parseFloat(cell.replace(',', '.'))
+  return isNaN(v) || v <= 0 ? 0 : v
+}
+
 function parseCMEMultiLine(
   lines: string[],
   source: 'hh' | 'brent',
 ): Array<{ label: string; price: number }> {
   const points: Array<{ label: string; price: number }> = []
+  const isBlockStart = (k: number) =>
+    !!toLabel(lines[k]) && isContractCode(lines[k + 1] ?? '')
 
-  for (let i = 0; i < lines.length - 3; i++) {
+  for (let i = 0; i < lines.length - 2; i++) {
     const label = toLabel(lines[i])
     if (!label) continue
     if (!isContractCode(lines[i + 1] ?? '')) continue
 
-    // Try the most likely offset for this source, then fall back
-    const candidates = source === 'hh' ? [5, 3] : [2, 3]
-    let price = 0
-    for (const offset of candidates) {
-      const raw = String(lines[i + offset] ?? '').replace(/,/g, '.')
-      const v = parseFloat(raw)
-      if (!isNaN(v) && v > 0) { price = v; break }
+    // Collect the cells of this contract (up to the next contract block)
+    const cells: string[] = []
+    for (let j = i + 2; j < lines.length && j < i + 20 && !isBlockStart(j); j++) {
+      for (const c of lines[j].split('\t')) {
+        const t = c.trim()
+        if (t && !/^opt$/i.test(t)) cells.push(t)
+      }
     }
+    const start = cells.findIndex(isQuoteCell)
+    if (start < 0) continue
+
+    // HH → Prior Settle (3rd cell), falling back to Last.
+    // Brent → Last (1st cell), falling back to the next cell (previous behaviour).
+    const order = source === 'hh' ? [start + 2, start] : [start, start + 1]
+    let price = 0
+    for (const k of order) { price = parsePrice(cells[k]); if (price > 0) break }
     if (price > 0) points.push({ label, price })
   }
   return points
