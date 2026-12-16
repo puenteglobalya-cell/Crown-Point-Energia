@@ -46,9 +46,13 @@ function isContractCode(s: string): boolean {
 }
 
 // ── CME / ICE multi-line format ───────────────────────────────────────────────
-// When copying from either website each cell lands on its own line.
+// When copying from either website each cell can land on its own line --
+// OR (pegado desde una tabla HTML con el navegador) el botón "Opt" queda en
+// su propia línea pero el resto de la fila (Last, Change, Prior Settle,
+// Open, High, Low, Volume) llega JUNTO en una sola línea separada por
+// tabs, ya que esas celdas no tienen marcado propio como el botón de Opt.
 //
-// CME Henry Hub structure:
+// CME Henry Hub, una celda por línea:
 //   JUL 2026        [+0] month label
 //   NGN26           [+1] contract code  ← detection trigger
 //   Opt             [+2] options link
@@ -56,7 +60,13 @@ function isContractCode(s: string): boolean {
 //   -0.013 (-0.41%) [+4] Change
 //   3.179           [+5] Prior Settle   ← HH target
 //
-// ICE Brent structure:
+// CME Henry Hub, fila pegada junta (lo más común al copiar desde Chrome):
+//   JAN 2027                                            [+0] month label
+//   NGF27                                                [+1] contract code
+//   [opt](https://www.cmegroup.com/...)                  [+2] options link
+//   3.909\t+0.057 (+1.48%)\t3.852\t3.880\t4.032\t3.866\t114,396   [+3] Last/Change/Prior Settle/Open/High/Low/Vol
+//
+// ICE Brent structure (una celda por línea, sin botón de Opt):
 //   AUG 26          [+0] month label  (also matches "Aug26" or "AUG 2026")
 //   BRNQ26          [+1] contract code ← detection trigger
 //   66.29           [+2] Last          ← Brent target (no Opt link)
@@ -64,24 +74,47 @@ function isContractCode(s: string): boolean {
 //   …
 //
 // Detection: month label on its own line + next line is a contract code.
+const HH_ROW_COL = { last: 0, change: 1, priorSettle: 2, open: 3, high: 4, low: 5, volume: 6 }
+
+function esLineaDeOpt(line: string): boolean {
+  return /^\[?opt\]?/i.test(line) || line.startsWith('[') || /^https?:\/\//i.test(line)
+}
+
 function parseCMEMultiLine(
   lines: string[],
   source: 'hh' | 'brent',
 ): Array<{ label: string; price: number }> {
   const points: Array<{ label: string; price: number }> = []
 
-  for (let i = 0; i < lines.length - 3; i++) {
+  for (let i = 0; i < lines.length - 2; i++) {
     const label = toLabel(lines[i])
     if (!label) continue
     if (!isContractCode(lines[i + 1] ?? '')) continue
 
-    // Try the most likely offset for this source, then fall back
-    const candidates = source === 'hh' ? [5, 3] : [2, 3]
+    // Primero: ¿hay una línea con toda la fila pegada junta (con tabs)?
+    // Se busca en las 2-3 líneas siguientes al código de contrato, salteando
+    // la línea del botón "Opt" (que puede traer dígitos en la URL).
     let price = 0
-    for (const offset of candidates) {
-      const raw = String(lines[i + offset] ?? '').replace(/,/g, '.')
+    for (let k = i + 2; k < Math.min(i + 5, lines.length); k++) {
+      const line = lines[k] ?? ''
+      if (!line || esLineaDeOpt(line) || isContractCode(line)) continue
+      if (!line.includes('\t')) break // es formato "una celda por línea" -- cortar y usar el fallback de abajo
+      const cols = line.split('\t').map(c => c.trim())
+      const idx = source === 'hh' ? HH_ROW_COL.priorSettle : HH_ROW_COL.last
+      const raw = String(cols[idx] ?? '').replace(/,/g, '.')
       const v = parseFloat(raw)
-      if (!isNaN(v) && v > 0) { price = v; break }
+      if (!isNaN(v) && v > 0) price = v
+      break
+    }
+
+    // Fallback: formato "una celda por línea" (offset fijo desde el label)
+    if (price === 0) {
+      const candidates = source === 'hh' ? [5, 3] : [2, 3]
+      for (const offset of candidates) {
+        const raw = String(lines[i + offset] ?? '').replace(/,/g, '.')
+        const v = parseFloat(raw)
+        if (!isNaN(v) && v > 0) { price = v; break }
+      }
     }
     if (price > 0) points.push({ label, price })
   }
