@@ -48,6 +48,13 @@ export default async function PortalFinanzasPage() {
         >
           Padrón AGIP — Alícuotas IIBB
         </Link>
+        <Link
+          href="/portal/finanzas/maestro-clientes"
+          className="btn btn-secondary"
+          style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14, display: 'inline-block', marginLeft: 10 }}
+        >
+          Maestro de Clientes — IVA/IIBB por área
+        </Link>
       </section>
 
       <section className="portal-section">

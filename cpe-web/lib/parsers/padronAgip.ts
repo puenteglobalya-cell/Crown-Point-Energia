@@ -15,13 +15,7 @@ export interface ClienteSap {
 // los nombres técnicos de campo (KUNNR, STCD1, NAME1). Se busca por nombre
 // técnico en vez de por posición fija, porque el orden de columnas puede
 // cambiar entre exports.
-export async function parsearClientesSapExcel(buffer: ArrayBuffer): Promise<ClienteSap[]> {
-  const wb = new ExcelJS.Workbook()
-  await wb.xlsx.load(buffer)
-
-  const ws = wb.worksheets.find(w => /KNA1/i.test(w.name))
-  if (!ws) throw new Error('No se encontró la hoja KNA1 (Cliente general) en el Excel.')
-
+function parsearClientesSapKna1(ws: ExcelJS.Worksheet): ClienteSap[] {
   const codigosRow = ws.getRow(2).values as ExcelJS.CellValue[]
   const colOf = (campoTecnico: string): number => {
     for (let c = 1; c < codigosRow.length; c++) {
@@ -33,9 +27,7 @@ export async function parsearClientesSapExcel(buffer: ArrayBuffer): Promise<Clie
   const colKunnr = colOf('KUNNR')
   const colStcd1 = colOf('STCD1')
   const colName1 = colOf('NAME1')
-  if (colKunnr < 0 || colStcd1 < 0) {
-    throw new Error('La hoja KNA1 no tiene las columnas KUNNR (código SAP) y/o STCD1 (CUIT) esperadas.')
-  }
+  if (colKunnr < 0 || colStcd1 < 0) return []
 
   const clientes: ClienteSap[] = []
   ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
@@ -48,6 +40,57 @@ export async function parsearClientesSapExcel(buffer: ArrayBuffer): Promise<Clie
     clientes.push({ cuit, codigoSap, razonSocial })
   })
   return clientes
+}
+
+// Formato alternativo: planilla simple con encabezados en español en la
+// fila 1 (p. ej. "Nro cliente ID SAP Test" / "Denominación" / "NIF"), sin
+// el export técnico KNA1.
+function parsearClientesSapGenerico(ws: ExcelJS.Worksheet): ClienteSap[] {
+  const headerRow = ws.getRow(1).values as ExcelJS.CellValue[]
+  const headers = headerRow.map(v => String(v ?? '').trim())
+
+  const colDe = (patrones: RegExp[]): number => {
+    for (const re of patrones) {
+      const i = headers.findIndex(h => re.test(h))
+      if (i >= 0) return i
+    }
+    return -1
+  }
+
+  const colCuit = colDe([/^NIF$/i, /CUIT/i])
+  const colSap = colDe([/ID\s*SAP/i, /SAP/i])
+  const colNombre = colDe([/Denominaci[oó]n/i, /Raz[oó]n Social/i])
+  if (colCuit < 0 || colSap < 0) return []
+
+  const clientes: ClienteSap[] = []
+  ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    if (rowNumber <= 1) return // encabezado
+    const cuit = normalizarCuit(row.getCell(colCuit).value)
+    if (cuit.length < 10) return
+    const codigoSap = String(row.getCell(colSap).value ?? '').trim()
+    if (!codigoSap) return
+    const razonSocial = colNombre >= 0 ? String(row.getCell(colNombre).value ?? '').trim() : ''
+    clientes.push({ cuit, codigoSap, razonSocial })
+  })
+  return clientes
+}
+
+export async function parsearClientesSapExcel(buffer: ArrayBuffer): Promise<ClienteSap[]> {
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.load(buffer)
+
+  const wsKna1 = wb.worksheets.find(w => /KNA1/i.test(w.name))
+  if (wsKna1) {
+    const clientes = parsearClientesSapKna1(wsKna1)
+    if (clientes.length > 0) return clientes
+  }
+
+  for (const ws of wb.worksheets) {
+    const clientes = parsearClientesSapGenerico(ws)
+    if (clientes.length > 0) return clientes
+  }
+
+  throw new Error('No se encontraron columnas de CUIT y código SAP reconocibles en el Excel (se esperaba la hoja KNA1, o columnas tipo "NIF"/"CUIT" y "código SAP").')
 }
 
 // ─── Padrón AGIP (agentes de percepción/retención de IIBB, CABA) ──────────
@@ -101,6 +144,23 @@ export interface MatchPadronAgip extends FilaPadronAgip {
   razonSocialSap: string
 }
 
+// El "período" de un padrón AGIP (mes de facturación al que corresponde la
+// alícuota) se deriva de su fecha de vigencia desde, no se pide a mano --
+// todas las filas de un mismo archivo comparten el mismo mes de vigencia.
+const MESES_PERIODO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+
+export function periodoDeFechaIso(iso: string): string | null {
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(iso)
+  if (!m) return null
+  const mes = MESES_PERIODO[Number(m[2]) - 1]
+  return mes ? `${mes}-${m[1].slice(-2)}` : null
+}
+
+export interface ResultadoBusquedaPadron {
+  matches: MatchPadronAgip[]
+  periodo: string | null
+}
+
 // Recorre el padrón línea por línea (stream) sin cargarlo entero en memoria
 // de una -- sólo conserva las líneas cuyo CUIT está en el padrón de clientes
 // SAP ya cargado, así un archivo de millones de líneas no hace crecer la
@@ -108,8 +168,9 @@ export interface MatchPadronAgip extends FilaPadronAgip {
 export async function buscarClientesEnPadron(
   stream: ReadableStream<Uint8Array>,
   clientesPorCuit: Map<string, ClienteSap>
-): Promise<MatchPadronAgip[]> {
+): Promise<ResultadoBusquedaPadron> {
   const matches: MatchPadronAgip[] = []
+  let periodo: string | null = null
   // El padrón de AGIP viene en ISO-8859-1 (Latin-1), no UTF-8 -- si se
   // decodifica como UTF-8 los nombres con tildes/Ñ quedan corruptos
   // ("COMPA�IA" en vez de "COMPAÑIA").
@@ -120,6 +181,7 @@ export async function buscarClientesEnPadron(
   const procesarLinea = (linea: string) => {
     const fila = parsearLineaPadronAgip(linea)
     if (!fila) return
+    if (periodo === null) periodo = periodoDeFechaIso(fila.vigenciaDesde)
     const cliente = clientesPorCuit.get(fila.cuit)
     if (!cliente) return
     matches.push({ ...fila, codigoSap: cliente.codigoSap, razonSocialSap: cliente.razonSocial })
@@ -138,5 +200,5 @@ export async function buscarClientesEnPadron(
   buffer += decoder.decode()
   if (buffer) procesarLinea(buffer)
 
-  return matches
+  return { matches, periodo }
 }

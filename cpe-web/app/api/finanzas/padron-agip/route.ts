@@ -46,20 +46,41 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: descargaErr?.message ?? 'No se pudo descargar el padrón subido.' }, { status: 400 })
   }
 
-  let matches
+  let matches, periodo
   try {
-    matches = await buscarClientesEnPadron(descarga.stream(), clientesPorCuit)
+    ;({ matches, periodo } = await buscarClientesEnPadron(descarga.stream(), clientesPorCuit))
   } catch (e) {
     return NextResponse.json({ error: `Error leyendo el padrón: ${(e as Error).message}` }, { status: 400 })
   } finally {
     await db.storage.from('documents').remove([path])
   }
 
+  // Se guarda el cruce con historial por período (mes de facturación al que
+  // corresponde el padrón), así la grilla del maestro de clientes puede
+  // traer la alícuota que correspondía a un mes anterior, no solo la última.
+  if (periodo && matches.length > 0) {
+    const filas = matches.map(m => ({
+      periodo,
+      cuit: m.cuit,
+      alicuota_percepcion: m.alicuotaPercepcion,
+      alicuota_retencion: m.alicuotaRetencion,
+      caracter: m.caracter,
+      vigencia_desde: m.vigenciaDesde,
+      vigencia_hasta: m.vigenciaHasta,
+      nombre: m.nombre,
+    }))
+    const LOTE = 1000
+    for (let i = 0; i < filas.length; i += LOTE) {
+      const { error } = await db.from('padron_agip_historico').upsert(filas.slice(i, i + LOTE), { onConflict: 'periodo,cuit' })
+      if (error) return NextResponse.json({ error: `Error guardando el historial del padrón: ${error.message}` }, { status: 500 })
+    }
+  }
+
   await logActivity({
     userId: user.id, userEmail: user.email ?? '', action: 'procesar_padron_agip',
-    resourceType: 'padron_agip', metadata: { matches: matches.length },
+    resourceType: 'padron_agip', metadata: { matches: matches.length, periodo },
   })
 
   matches.sort((a, b) => a.razonSocialSap.localeCompare(b.razonSocialSap))
-  return NextResponse.json({ matches })
+  return NextResponse.json({ matches, periodo })
 }

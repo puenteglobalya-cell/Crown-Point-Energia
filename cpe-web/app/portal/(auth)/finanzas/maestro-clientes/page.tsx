@@ -1,0 +1,197 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+
+type FilaMaestro = {
+  id: string
+  cliente: string
+  cuit: string
+  area: string
+  iva: string
+  caba: number | null
+  chubut: boolean
+  indicador: string | null
+}
+
+type ClienteArea = { id: string; cliente: string; cuit: string; area: string }
+
+const AREAS = ['ET/LT-PQ', 'PC-KK', 'RCLV', 'CH', 'PPCO'] as const
+
+export default function MaestroClientesPage() {
+  const [periodos, setPeriodos] = useState<string[]>([])
+  const [periodo, setPeriodo] = useState<string | null>(null)
+  const [filas, setFilas] = useState<FilaMaestro[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [err, setErr] = useState('')
+
+  const [nuevoCliente, setNuevoCliente] = useState('')
+  const [nuevoCuit, setNuevoCuit] = useState('')
+  const [nuevaArea, setNuevaArea] = useState<typeof AREAS[number]>('ET/LT-PQ')
+  const [guardando, setGuardando] = useState(false)
+  const [altaErr, setAltaErr] = useState('')
+
+  async function cargar(periodoElegido?: string) {
+    setCargando(true)
+    setErr('')
+    try {
+      const qs = periodoElegido ? `?periodo=${encodeURIComponent(periodoElegido)}` : ''
+      const res = await fetch(`/api/finanzas/maestro-clientes${qs}`)
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al cargar el maestro.')
+      setPeriodos(data.periodos ?? [])
+      setPeriodo(data.periodo ?? null)
+      setFilas(data.filas ?? [])
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  useEffect(() => { cargar() }, [])
+
+  async function agregarFila() {
+    setAltaErr('')
+    if (!nuevoCliente.trim()) { setAltaErr('Falta el nombre del cliente.'); return }
+    if (nuevoCuit.replace(/\D/g, '').length < 10) { setAltaErr('El CUIT no es válido.'); return }
+    setGuardando(true)
+    try {
+      const res = await fetch('/api/finanzas/clientes-areas', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ cliente: nuevoCliente.trim(), cuit: nuevoCuit, area: nuevaArea }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al agregar la fila.')
+      setNuevoCliente('')
+      setNuevoCuit('')
+      await cargar(periodo ?? undefined)
+    } catch (e) {
+      setAltaErr((e as Error).message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  async function borrarFila(id: string) {
+    if (!confirm('¿Borrar esta fila del maestro?')) return
+    const res = await fetch(`/api/finanzas/clientes-areas/${id}`, { method: 'DELETE' })
+    if (res.ok) await cargar(periodo ?? undefined)
+  }
+
+  return (
+    <div className="portal-page">
+      <div className="portal-header">
+        <div>
+          <h1 className="portal-header__title">Maestro de Clientes — IVA / IIBB por área</h1>
+          <p className="portal-header__subtitle">
+            Cliente × área (yacimiento) × período, con la alícuota de percepción CABA del padrón AGIP correspondiente al mes de facturación.
+          </p>
+        </div>
+        <Link href="/portal/finanzas" className="btn btn-secondary" style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14 }}>
+          Volver
+        </Link>
+      </div>
+
+      <section className="portal-section">
+        <h2 className="portal-section__title">Agregar cliente a un área</h2>
+        <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
+          Un cliente puede estar cargado en más de un área — agregá una fila por cada combinación cliente/área.
+        </p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="text" placeholder="Cliente" value={nuevoCliente}
+            onChange={e => setNuevoCliente(e.target.value)}
+            style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, minWidth: 220 }}
+          />
+          <input
+            type="text" placeholder="CUIT" value={nuevoCuit}
+            onChange={e => setNuevoCuit(e.target.value)}
+            style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 160 }}
+          />
+          <select
+            value={nuevaArea} onChange={e => setNuevaArea(e.target.value as typeof AREAS[number])}
+            style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14 }}
+          >
+            {AREAS.map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+          <button className="btn btn-primary" disabled={guardando} onClick={agregarFila} style={{ padding: '8px 18px', fontSize: 14 }}>
+            {guardando ? 'Agregando…' : 'Agregar'}
+          </button>
+        </div>
+        {altaErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{altaErr}</p>}
+      </section>
+
+      <section className="portal-section">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <h2 className="portal-section__title" style={{ margin: 0 }}>Grilla</h2>
+          {periodos.length > 0 && (
+            <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+              Período:
+              <select
+                value={periodo ?? ''}
+                onChange={e => cargar(e.target.value)}
+                style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14 }}
+              >
+                {periodos.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+
+        {periodos.length === 0 && !cargando && (
+          <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginTop: 12 }}>
+            Todavía no hay ningún padrón AGIP cargado — subí uno en{' '}
+            <Link href="/portal/finanzas/padron-agip">Padrón AGIP</Link> para tener valores de CABA acá.
+          </p>
+        )}
+
+        {err && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{err}</p>}
+
+        {!cargando && filas.length > 0 && (
+          <div style={{ overflowX: 'auto', marginTop: 16 }}>
+            <table className="t" style={{ width: '100%', fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>CUIT</th>
+                  <th>Área</th>
+                  <th>Período</th>
+                  <th>IVA</th>
+                  <th>CABA</th>
+                  <th>Chubut</th>
+                  <th>Indicador</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map(f => (
+                  <tr key={f.id}>
+                    <td>{f.cliente}</td>
+                    <td>{f.cuit}</td>
+                    <td><b>{f.area}</b></td>
+                    <td>{periodo ?? '—'}</td>
+                    <td>{f.iva}</td>
+                    <td>{f.caba != null ? `${f.caba.toFixed(2).replace('.', ',')}%` : <i style={{ color: 'var(--muted2, #667)' }}>A definir</i>}</td>
+                    <td>{f.chubut ? 'SI' : ''}</td>
+                    <td>{f.indicador ?? '—'}</td>
+                    <td>
+                      <button onClick={() => borrarFila(f.id)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                        Borrar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!cargando && filas.length === 0 && periodos.length > 0 && (
+          <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginTop: 12 }}>Todavía no agregaste ningún cliente al maestro.</p>
+        )}
+      </section>
+    </div>
+  )
+}

@@ -31,6 +31,7 @@ export default function PadronAgipPage() {
   const [padronProgreso, setPadronProgreso] = useState('')
   const [padronErr, setPadronErr] = useState('')
   const [matches, setMatches] = useState<MatchPadronAgip[] | null>(null)
+  const [periodo, setPeriodo] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
 
   const supabase = createSupabaseBrowserClient()
@@ -84,6 +85,7 @@ export default function PadronAgipPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al procesar el padrón.')
       setMatches(data.matches)
+      setPeriodo(data.periodo ?? null)
     } catch (e) {
       setPadronErr((e as Error).message)
     } finally {
@@ -164,7 +166,16 @@ export default function PadronAgipPage() {
 
       {matches && (
         <section className="portal-section">
-          <h2 className="portal-section__title">Resultado — {matches.length} cliente(s) encontrados en el padrón</h2>
+          <h2 className="portal-section__title">
+            Resultado — {matches.length} cliente(s) encontrados en el padrón
+            {periodo ? ` · período ${periodo}` : ''}
+          </h2>
+          {periodo && (
+            <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
+              Guardado en el historial — ya está disponible en el{' '}
+              <Link href="/portal/finanzas/maestro-clientes">maestro de clientes</Link> para el período {periodo}.
+            </p>
+          )}
           <input
             type="text"
             placeholder="Buscar por CUIT, razón social o código SAP…"
