@@ -36,7 +36,7 @@ export default function MaestroClientesPage() {
     setErr('')
     try {
       const qs = periodoElegido ? `?periodo=${encodeURIComponent(periodoElegido)}` : ''
-      const res = await fetch(`/api/finanzas/maestro-clientes${qs}`)
+      const res = await fetch(`/api/comercial/maestro-clientes${qs}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al cargar el maestro.')
       setPeriodos(data.periodos ?? [])
@@ -57,7 +57,7 @@ export default function MaestroClientesPage() {
     if (nuevoCuit.replace(/\D/g, '').length < 10) { setAltaErr('El CUIT no es válido.'); return }
     setGuardando(true)
     try {
-      const res = await fetch('/api/finanzas/clientes-areas', {
+      const res = await fetch('/api/comercial/clientes-areas', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ cliente: nuevoCliente.trim(), cuit: nuevoCuit, area: nuevaArea }),
@@ -76,7 +76,7 @@ export default function MaestroClientesPage() {
 
   async function borrarFila(id: string) {
     if (!confirm('¿Borrar esta fila del maestro?')) return
-    const res = await fetch(`/api/finanzas/clientes-areas/${id}`, { method: 'DELETE' })
+    const res = await fetch(`/api/comercial/clientes-areas/${id}`, { method: 'DELETE' })
     if (res.ok) await cargar(periodo ?? undefined)
   }
 
@@ -89,7 +89,7 @@ export default function MaestroClientesPage() {
             Cliente × área (yacimiento) × período, con la alícuota de percepción CABA del padrón AGIP correspondiente al mes de facturación.
           </p>
         </div>
-        <Link href="/portal/finanzas" className="btn btn-secondary" style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14 }}>
+        <Link href="/portal/comercial" className="btn btn-secondary" style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14 }}>
           Volver
         </Link>
       </div>
@@ -143,7 +143,7 @@ export default function MaestroClientesPage() {
         {periodos.length === 0 && !cargando && (
           <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginTop: 12 }}>
             Todavía no hay ningún padrón AGIP cargado — subí uno en{' '}
-            <Link href="/portal/finanzas/padron-agip">Padrón AGIP</Link> para tener valores de CABA acá.
+            <Link href="/portal/comercial/padron-agip">Padrón AGIP</Link> para tener valores de CABA acá.
           </p>
         )}
 

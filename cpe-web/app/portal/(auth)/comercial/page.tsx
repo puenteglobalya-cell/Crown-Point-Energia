@@ -78,6 +78,7 @@ export default async function ComercialPage() {
     { id: 'sec-forecast',    label: 'Forecast de Precios' },
     { id: 'sec-calendario',  label: 'Calendario' },
     { id: 'sec-fletes',      label: 'Fletes' },
+    { id: 'sec-maestro',     label: 'Maestro de Clientes' },
     { id: 'sec-referencia',  label: 'Referencia de Mercado' },
     ...(verAccesos ? [{ id: 'sec-accesos', label: 'Accesos Web' }] : []),
   ]
@@ -196,6 +197,30 @@ export default async function ComercialPage() {
           style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14, display: 'inline-block' }}
         >
           Ver seguimiento de fletes →
+        </Link>
+      </section>
+
+      {/* ── Maestro de Clientes (IVA/IIBB por área) ── */}
+      <section id="sec-maestro" style={{ marginBottom: 40, scrollMarginTop: 24 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg)', margin: '0 0 4px', fontFamily: 'var(--font-display)' }}>
+          Maestro de Clientes — IVA/IIBB por área
+        </h2>
+        <p style={{ fontSize: 12, color: '#8e91b0', margin: '0 0 16px' }}>
+          Cliente × área × período, con la alícuota de percepción CABA del padrón AGIP
+        </p>
+        <Link
+          href="/portal/comercial/padron-agip"
+          className="btn btn-secondary"
+          style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14, display: 'inline-block' }}
+        >
+          Padrón AGIP — Alícuotas IIBB
+        </Link>
+        <Link
+          href="/portal/comercial/maestro-clientes"
+          className="btn btn-secondary"
+          style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14, display: 'inline-block', marginLeft: 10 }}
+        >
+          Ver maestro de clientes →
         </Link>
       </section>
 

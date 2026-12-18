@@ -37,7 +37,7 @@ export default function PadronAgipPage() {
   const supabase = createSupabaseBrowserClient()
 
   async function cargarEstadoSap() {
-    const res = await fetch('/api/finanzas/sap-clientes')
+    const res = await fetch('/api/comercial/sap-clientes')
     if (!res.ok) return
     const data = await res.json()
     setSapTotal(data.total)
@@ -52,7 +52,7 @@ export default function PadronAgipPage() {
     try {
       const form = new FormData()
       form.append('file', file)
-      const res = await fetch('/api/finanzas/sap-clientes', { method: 'POST', body: form })
+      const res = await fetch('/api/comercial/sap-clientes', { method: 'POST', body: form })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al cargar el Excel de clientes SAP.')
       await cargarEstadoSap()
@@ -77,7 +77,7 @@ export default function PadronAgipPage() {
       if (uploadErr) throw new Error(`Error al subir el archivo: ${uploadErr.message}`)
 
       setPadronProgreso('Procesando y cruzando contra clientes SAP…')
-      const res = await fetch('/api/finanzas/padron-agip', {
+      const res = await fetch('/api/comercial/padron-agip', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ path }),
@@ -111,7 +111,7 @@ export default function PadronAgipPage() {
             y el código SAP de cada cliente propio.
           </p>
         </div>
-        <Link href="/portal/finanzas" className="btn btn-secondary" style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14 }}>
+        <Link href="/portal/comercial" className="btn btn-secondary" style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14 }}>
           Volver
         </Link>
       </div>
@@ -173,7 +173,7 @@ export default function PadronAgipPage() {
           {periodo && (
             <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
               Guardado en el historial — ya está disponible en el{' '}
-              <Link href="/portal/finanzas/maestro-clientes">maestro de clientes</Link> para el período {periodo}.
+              <Link href="/portal/comercial/maestro-clientes">maestro de clientes</Link> para el período {periodo}.
             </p>
           )}
           <input

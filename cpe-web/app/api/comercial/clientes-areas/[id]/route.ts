@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireFinanzasUser } from '@/lib/admin-auth'
 import { createSupabaseServerAdminClient } from '@/lib/supabase'
-import { logActivity } from '@/lib/roles'
+import { getCurrentUserAndRole, logActivity } from '@/lib/roles'
 import { isSameOrigin } from '@/lib/csrf'
 
 export const runtime = 'nodejs'
@@ -10,8 +9,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   if (!UUID_RE.test(params.id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const user = await requireFinanzasUser()
-  if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const { user, permissions } = await getCurrentUserAndRole()
+  if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
   const db = createSupabaseServerAdminClient()
   const { error } = await db.from('clientes_areas').delete().eq('id', params.id)

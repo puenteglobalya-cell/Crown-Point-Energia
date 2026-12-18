@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireFinanzasUser } from '@/lib/admin-auth'
 import { createSupabaseServerAdminClient } from '@/lib/supabase'
 import { parsearClientesSapExcel } from '@/lib/parsers/padronAgip'
-import { logActivity } from '@/lib/roles'
+import { getCurrentUserAndRole, logActivity } from '@/lib/roles'
 import { isSameOrigin } from '@/lib/csrf'
 
 export const runtime = 'nodejs'
 
 export async function GET() {
-  const user = await requireFinanzasUser()
-  if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const { user, permissions } = await getCurrentUserAndRole()
+  if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
   const db = createSupabaseServerAdminClient()
   const { count } = await db.from('sap_clientes').select('*', { count: 'exact', head: true })
@@ -25,8 +24,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  const user = await requireFinanzasUser()
-  if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const { user, permissions } = await getCurrentUserAndRole()
+  if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
   const form = await req.formData()
   const file = form.get('file')
