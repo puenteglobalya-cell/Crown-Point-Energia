@@ -140,9 +140,16 @@ export default function PadronAgipPage() {
 
       setPadronProgreso('Subiendo padrón…')
       const path = `padron-agip/${Date.now()}-${file.name}`
+      // Importante: se sube el ArrayBuffer, no el File directo -- si se le
+      // pasa un File (que es un Blob), supabase-js arma un FormData y usa el
+      // content-type que el navegador le asignó al archivo (que para .rar
+      // varía según el SO, a veces "application/x-compressed" y no es un
+      // mime type permitido en el bucket), ignorando el contentType que le
+      // pasamos acá a mano.
+      const bytes = await file.arrayBuffer()
       const { error: uploadErr } = await supabase.storage
         .from('documents')
-        .upload(path, file, { upsert: false, contentType })
+        .upload(path, bytes, { upsert: false, contentType })
       if (uploadErr) throw new Error(`Error al subir el archivo: ${uploadErr.message}`)
 
       setPadronProgreso('Procesando y cruzando contra clientes SAP…')
