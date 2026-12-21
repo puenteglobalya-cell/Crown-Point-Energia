@@ -8,9 +8,9 @@ type FilaMaestro = {
   cliente: string
   cuit: string
   area: string
+  provincia: string | null
   iva: string
   caba: number | null
-  chubut: boolean
   indicador: string | null
 }
 
@@ -235,7 +235,7 @@ export default function MaestroClientesPage() {
                   <th>Período</th>
                   <th>IVA</th>
                   <th>CABA</th>
-                  <th>Chubut</th>
+                  <th>Provincia</th>
                   <th>Indicador</th>
                   <th></th>
                 </tr>
@@ -249,7 +249,7 @@ export default function MaestroClientesPage() {
                     <td>{periodo ?? '—'}</td>
                     <td>{f.iva}</td>
                     <td>{f.caba != null ? `${f.caba.toFixed(2).replace('.', ',')}%` : <i style={{ color: 'var(--muted2, #667)' }}>A definir</i>}</td>
-                    <td>{f.chubut ? 'SI' : ''}</td>
+                    <td>{f.provincia ?? '—'}</td>
                     <td>{f.indicador ?? '—'}</td>
                     <td>
                       <button onClick={() => borrarFila(f.id)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>

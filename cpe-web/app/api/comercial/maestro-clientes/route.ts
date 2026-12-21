@@ -4,10 +4,18 @@ import { getCurrentUserAndRole } from '@/lib/roles'
 
 export const runtime = 'nodejs'
 
-// Único yacimiento en jurisdicción de Chubut -- el resto son CABA/Nación.
-// Hardcodeado porque no cambia (a diferencia de la alícuota de CABA, que
-// depende del padrón AGIP de cada mes).
-const AREA_CHUBUT = 'ET/LT-PQ'
+// Provincia de cada yacimiento/área -- hardcodeado porque no cambia (a
+// diferencia de la alícuota de CABA, que depende del padrón AGIP de cada
+// mes). Sólo determina en qué provincia puede corresponder percepción de
+// IIBB local además de CABA -- no calcula ningún % todavía (eso depende de
+// si hay ventas en esa provincia, y de cada padrón provincial propio).
+const PROVINCIA_POR_AREA: Record<string, string> = {
+  'ET/LT-PQ': 'Chubut',
+  'PC-KK': 'Santa Cruz',
+  'RCLV': 'Tierra del Fuego',
+  'CH': 'Mendoza',
+  'PPCO': 'Mendoza',
+}
 
 // Fijo por ahora -- no hay todavía una fuente de condición de IVA por
 // cliente; si en algún momento varía por cliente, esto pasa a leerse de
@@ -19,9 +27,9 @@ export interface FilaMaestro {
   cliente: string
   cuit: string
   area: string
+  provincia: string | null
   iva: string
   caba: number | null
-  chubut: boolean
   indicador: string | null
 }
 
@@ -76,9 +84,9 @@ export async function GET(req: NextRequest) {
     cliente: ca.cliente,
     cuit: ca.cuit,
     area: ca.area,
+    provincia: PROVINCIA_POR_AREA[ca.area] ?? null,
     iva: IVA_FIJO,
     caba: cabaPorCuit.get(ca.cuit) ?? null,
-    chubut: ca.area === AREA_CHUBUT,
     indicador: null,
   }))
 
