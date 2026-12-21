@@ -4,11 +4,15 @@
 -- área y mes de facturación).
 
 CREATE TABLE IF NOT EXISTS clientes_areas (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  cliente     TEXT NOT NULL,
-  cuit        TEXT NOT NULL,
-  area        TEXT NOT NULL CHECK (area IN ('ET/LT-PQ', 'PC-KK', 'RCLV', 'CH', 'PPCO')),
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  cliente                TEXT NOT NULL,
+  cuit                   TEXT NOT NULL,
+  area                   TEXT NOT NULL CHECK (area IN ('ET/LT-PQ', 'PC-KK', 'RCLV', 'CH', 'PPCO')),
+  -- % de percepción de IIBB de la provincia del área (Chubut, Santa Cruz,
+  -- etc.) -- a diferencia de CABA no sale de ningún padrón automático, se
+  -- carga a mano y vale fijo para todos los períodos hasta que se edite.
+  percepcion_provincial  NUMERIC,
+  created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (cuit, area)
 );
 ALTER TABLE clientes_areas ENABLE ROW LEVEL SECURITY;

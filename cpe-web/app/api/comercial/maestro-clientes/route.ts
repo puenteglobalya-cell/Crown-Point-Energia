@@ -28,6 +28,7 @@ export interface FilaMaestro {
   cuit: string
   area: string
   provincia: string | null
+  percepcionProvincial: number | null
   iva: string
   caba: number | null
   indicador: string | null
@@ -64,7 +65,7 @@ export async function GET(req: NextRequest) {
 
   const { data: clientesAreas, error: caErr } = await db
     .from('clientes_areas')
-    .select('id, cliente, cuit, area')
+    .select('id, cliente, cuit, area, percepcion_provincial')
     .order('cliente', { ascending: true })
     .order('area', { ascending: true })
   if (caErr) return NextResponse.json({ error: caErr.message }, { status: 500 })
@@ -85,6 +86,7 @@ export async function GET(req: NextRequest) {
     cuit: ca.cuit,
     area: ca.area,
     provincia: PROVINCIA_POR_AREA[ca.area] ?? null,
+    percepcionProvincial: ca.percepcion_provincial ?? null,
     iva: IVA_FIJO,
     caba: cabaPorCuit.get(ca.cuit) ?? null,
     indicador: null,

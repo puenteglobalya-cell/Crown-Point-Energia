@@ -9,6 +9,7 @@ type FilaMaestro = {
   cuit: string
   area: string
   provincia: string | null
+  percepcionProvincial: number | null
   iva: string
   caba: number | null
   indicador: string | null
@@ -35,6 +36,9 @@ export default function MaestroClientesPage() {
   const [guardando, setGuardando] = useState(false)
   const [altaErr, setAltaErr] = useState('')
 
+  const [percepcionDraft, setPercepcionDraft] = useState<Record<string, string>>({})
+  const [guardandoPercepcion, setGuardandoPercepcion] = useState<string | null>(null)
+
   async function cargar(periodoElegido?: string) {
     setCargando(true)
     setErr('')
@@ -47,6 +51,9 @@ export default function MaestroClientesPage() {
       setPeriodo(data.periodo ?? null)
       setFilas(data.filas ?? [])
       setSugeridos(data.sugeridos ?? [])
+      setPercepcionDraft(Object.fromEntries(
+        (data.filas ?? []).map((f: FilaMaestro) => [f.id, f.percepcionProvincial != null ? String(f.percepcionProvincial).replace('.', ',') : ''])
+      ))
     } catch (e) {
       setErr((e as Error).message)
     } finally {
@@ -95,6 +102,28 @@ export default function MaestroClientesPage() {
       setAltaErr((e as Error).message)
     } finally {
       setGuardando(false)
+    }
+  }
+
+  async function guardarPercepcionProvincial(fila: FilaMaestro) {
+    const draft = (percepcionDraft[fila.id] ?? '').trim()
+    const actual = fila.percepcionProvincial != null ? String(fila.percepcionProvincial).replace('.', ',') : ''
+    if (draft === actual) return // sin cambios, no hace falta guardar
+    setGuardandoPercepcion(fila.id)
+    try {
+      const valor = draft === '' ? null : Number(draft.replace(',', '.'))
+      const res = await fetch(`/api/comercial/clientes-areas/${fila.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ percepcionProvincial: valor }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al guardar el %.')
+      await cargar(periodo ?? undefined)
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setGuardandoPercepcion(null)
     }
   }
 
@@ -249,7 +278,24 @@ export default function MaestroClientesPage() {
                     <td>{periodo ?? '—'}</td>
                     <td>{f.iva}</td>
                     <td>{f.caba != null ? `${f.caba.toFixed(2).replace('.', ',')}%` : <i style={{ color: 'var(--muted2, #667)' }}>A definir</i>}</td>
-                    <td>{f.provincia ?? '—'}</td>
+                    <td>
+                      {f.provincia ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span>{f.provincia}</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="%"
+                            value={percepcionDraft[f.id] ?? ''}
+                            onChange={e => setPercepcionDraft(prev => ({ ...prev, [f.id]: e.target.value }))}
+                            onBlur={() => guardarPercepcionProvincial(f)}
+                            disabled={guardandoPercepcion === f.id}
+                            style={{ width: 56, padding: '4px 6px', borderRadius: 6, border: '1px solid #ccc', fontSize: 13 }}
+                          />
+                          <span>%</span>
+                        </div>
+                      ) : '—'}
+                    </td>
                     <td>{f.indicador ?? '—'}</td>
                     <td>
                       <button onClick={() => borrarFila(f.id)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
