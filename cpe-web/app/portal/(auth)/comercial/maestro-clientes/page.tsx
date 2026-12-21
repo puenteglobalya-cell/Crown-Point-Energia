@@ -270,6 +270,93 @@ export default function MaestroClientesPage() {
       </div>
 
       <section className="portal-section">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <h2 className="portal-section__title" style={{ margin: 0 }}>Grilla</h2>
+          {periodos.length > 0 && (
+            <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+              Período:
+              <select
+                value={periodo ?? ''}
+                onChange={e => cargar(e.target.value)}
+                style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14 }}
+              >
+                {periodos.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+
+        {periodos.length === 0 && !cargando && (
+          <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginTop: 12 }}>
+            Todavía no hay ningún padrón AGIP cargado — subí uno en{' '}
+            <Link href="/portal/comercial/padron-agip">Padrón AGIP</Link> para tener valores de CABA acá.
+          </p>
+        )}
+
+        {err && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{err}</p>}
+
+        {!cargando && filas.length > 0 && (
+          <div style={{ overflowX: 'auto', marginTop: 16 }}>
+            <table className="t" style={{ width: '100%', fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>CUIT</th>
+                  <th>Área</th>
+                  <th>Período</th>
+                  <th>IVA</th>
+                  <th>CABA</th>
+                  <th>Provincia</th>
+                  <th>Indicador</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map(f => (
+                  <tr key={f.id}>
+                    <td>{f.cliente}</td>
+                    <td>{f.cuit}</td>
+                    <td><b>{f.area}</b></td>
+                    <td>{periodo ?? '—'}</td>
+                    <td>{f.iva}</td>
+                    <td>{f.caba != null ? `${f.caba.toFixed(2).replace('.', ',')}%` : <i style={{ color: 'var(--muted2, #667)' }}>A definir</i>}</td>
+                    <td>
+                      {f.provincia ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span>{f.provincia}</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="%"
+                            value={percepcionDraft[f.id] ?? ''}
+                            onChange={e => setPercepcionDraft(prev => ({ ...prev, [f.id]: e.target.value }))}
+                            onBlur={() => guardarPercepcionProvincial(f)}
+                            disabled={guardandoPercepcion === f.id}
+                            style={{ width: 56, padding: '4px 6px', borderRadius: 6, border: '1px solid #ccc', fontSize: 13 }}
+                          />
+                          <span>%</span>
+                        </div>
+                      ) : '—'}
+                    </td>
+                    <td>{f.indicador ?? '—'}</td>
+                    <td>
+                      <button onClick={() => borrarFila(f.id)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                        Borrar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!cargando && filas.length === 0 && periodos.length > 0 && (
+          <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginTop: 12 }}>Todavía no agregaste ningún cliente al maestro.</p>
+        )}
+      </section>
+
+      <section className="portal-section">
         <h2 className="portal-section__title">Agregar cliente a un área</h2>
         <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
           Un cliente puede estar cargado en más de un área — agregá una fila por cada combinación cliente/área.
@@ -460,92 +547,6 @@ export default function MaestroClientesPage() {
         )}
       </section>
 
-      <section className="portal-section">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <h2 className="portal-section__title" style={{ margin: 0 }}>Grilla</h2>
-          {periodos.length > 0 && (
-            <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
-              Período:
-              <select
-                value={periodo ?? ''}
-                onChange={e => cargar(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14 }}
-              >
-                {periodos.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </label>
-          )}
-        </div>
-
-        {periodos.length === 0 && !cargando && (
-          <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginTop: 12 }}>
-            Todavía no hay ningún padrón AGIP cargado — subí uno en{' '}
-            <Link href="/portal/comercial/padron-agip">Padrón AGIP</Link> para tener valores de CABA acá.
-          </p>
-        )}
-
-        {err && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{err}</p>}
-
-        {!cargando && filas.length > 0 && (
-          <div style={{ overflowX: 'auto', marginTop: 16 }}>
-            <table className="t" style={{ width: '100%', fontSize: 13 }}>
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>CUIT</th>
-                  <th>Área</th>
-                  <th>Período</th>
-                  <th>IVA</th>
-                  <th>CABA</th>
-                  <th>Provincia</th>
-                  <th>Indicador</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filas.map(f => (
-                  <tr key={f.id}>
-                    <td>{f.cliente}</td>
-                    <td>{f.cuit}</td>
-                    <td><b>{f.area}</b></td>
-                    <td>{periodo ?? '—'}</td>
-                    <td>{f.iva}</td>
-                    <td>{f.caba != null ? `${f.caba.toFixed(2).replace('.', ',')}%` : <i style={{ color: 'var(--muted2, #667)' }}>A definir</i>}</td>
-                    <td>
-                      {f.provincia ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span>{f.provincia}</span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="%"
-                            value={percepcionDraft[f.id] ?? ''}
-                            onChange={e => setPercepcionDraft(prev => ({ ...prev, [f.id]: e.target.value }))}
-                            onBlur={() => guardarPercepcionProvincial(f)}
-                            disabled={guardandoPercepcion === f.id}
-                            style={{ width: 56, padding: '4px 6px', borderRadius: 6, border: '1px solid #ccc', fontSize: 13 }}
-                          />
-                          <span>%</span>
-                        </div>
-                      ) : '—'}
-                    </td>
-                    <td>{f.indicador ?? '—'}</td>
-                    <td>
-                      <button onClick={() => borrarFila(f.id)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
-                        Borrar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {!cargando && filas.length === 0 && periodos.length > 0 && (
-          <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginTop: 12 }}>Todavía no agregaste ningún cliente al maestro.</p>
-        )}
-      </section>
     </div>
   )
 }
