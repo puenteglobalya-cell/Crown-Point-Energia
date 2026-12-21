@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
 type FilaMaestro = {
@@ -17,6 +17,16 @@ type FilaMaestro = {
 
 type ClienteArea = { id: string; cliente: string; cuit: string; area: string }
 type ClienteSugerido = { cuit: string; razonSocial: string; codigoSap: string; areasDisponibles: string[] }
+
+type IndicadorFila = {
+  codigo: string
+  significado: string
+  iva_pct: number
+  caba_pct: number | null
+  provincial_pct: number | null
+  vigencia_desde: string | null
+  updated_at: string
+}
 
 const AREAS = ['ET/LT-PQ', 'PC-KK', 'RCLV', 'CH', 'PPCO'] as const
 
@@ -38,6 +48,100 @@ export default function MaestroClientesPage() {
 
   const [percepcionDraft, setPercepcionDraft] = useState<Record<string, string>>({})
   const [guardandoPercepcion, setGuardandoPercepcion] = useState<string | null>(null)
+
+  const indFileRef = useRef<HTMLInputElement>(null)
+  const [indicadores, setIndicadores] = useState<IndicadorFila[]>([])
+  const [mostrarIndicadores, setMostrarIndicadores] = useState(false)
+  const [indCargando, setIndCargando] = useState(false)
+  const [indErr, setIndErr] = useState('')
+
+  const [nuevoCodigo, setNuevoCodigo] = useState('')
+  const [nuevoSignificado, setNuevoSignificado] = useState('')
+  const [nuevoIva, setNuevoIva] = useState('21')
+  const [nuevoCaba, setNuevoCaba] = useState('')
+  const [nuevoProvincial, setNuevoProvincial] = useState('')
+  const [indAltaGuardando, setIndAltaGuardando] = useState(false)
+  const [indAltaErr, setIndAltaErr] = useState('')
+
+  async function cargarIndicadores() {
+    setIndCargando(true)
+    try {
+      const res = await fetch('/api/comercial/indicadores')
+      if (res.ok) {
+        const data = await res.json()
+        setIndicadores(data.filas ?? [])
+      }
+    } finally {
+      setIndCargando(false)
+    }
+  }
+
+  async function toggleIndicadores() {
+    const next = !mostrarIndicadores
+    setMostrarIndicadores(next)
+    if (next) await cargarIndicadores()
+  }
+
+  async function handleIndicadoresFile(file: File) {
+    setIndErr('')
+    setIndCargando(true)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await fetch('/api/comercial/indicadores', { method: 'POST', body: form })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al cargar el Excel de indicadores.')
+      await cargarIndicadores()
+      setMostrarIndicadores(true)
+      await cargar(periodo ?? undefined)
+    } catch (e) {
+      setIndErr((e as Error).message)
+    } finally {
+      setIndCargando(false)
+      if (indFileRef.current) indFileRef.current.value = ''
+    }
+  }
+
+  async function agregarIndicadorManual() {
+    setIndAltaErr('')
+    if (!nuevoCodigo.trim()) { setIndAltaErr('Falta el código.'); return }
+    if (!nuevoSignificado.trim()) { setIndAltaErr('Falta el significado.'); return }
+    setIndAltaGuardando(true)
+    try {
+      const res = await fetch('/api/comercial/indicadores', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          codigo: nuevoCodigo.trim(),
+          significado: nuevoSignificado.trim(),
+          ivaPct: Number(nuevoIva.replace(',', '.')),
+          cabaPct: nuevoCaba.trim() === '' ? null : Number(nuevoCaba.replace(',', '.')),
+          provincialPct: nuevoProvincial.trim() === '' ? null : Number(nuevoProvincial.replace(',', '.')),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al agregar el indicador.')
+      setNuevoCodigo('')
+      setNuevoSignificado('')
+      setNuevoCaba('')
+      setNuevoProvincial('')
+      await cargarIndicadores()
+      await cargar(periodo ?? undefined)
+    } catch (e) {
+      setIndAltaErr((e as Error).message)
+    } finally {
+      setIndAltaGuardando(false)
+    }
+  }
+
+  async function borrarIndicador(codigo: string) {
+    if (!confirm(`¿Borrar el indicador ${codigo}?`)) return
+    const res = await fetch(`/api/comercial/indicadores?codigo=${encodeURIComponent(codigo)}`, { method: 'DELETE' })
+    if (res.ok) {
+      await cargarIndicadores()
+      await cargar(periodo ?? undefined)
+    }
+  }
 
   async function cargar(periodoElegido?: string) {
     setCargando(true)
@@ -226,6 +330,106 @@ export default function MaestroClientesPage() {
           </div>
         </section>
       )}
+
+      <section className="portal-section">
+        <h2 className="portal-section__title">Maestro de Indicadores (combinación SAP de impuestos)</h2>
+        <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
+          Subí el Excel de la pantalla &quot;Indicador impuestos&quot; de SAP (Código / Significado / In.validez / Tipo
+          impositivo) para poder calcular el Indicador de cada fila de la grilla a partir de su IVA + CABA + provincial.
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+          <label className="btn btn-secondary" style={{ cursor: 'pointer', padding: '10px 20px', fontSize: 14 }}>
+            {indCargando ? 'Cargando…' : 'Subir Excel de indicadores'}
+            <input
+              ref={indFileRef}
+              type="file"
+              accept=".xlsx"
+              hidden
+              disabled={indCargando}
+              onChange={e => { const f = e.target.files?.[0]; if (f) handleIndicadoresFile(f) }}
+            />
+          </label>
+          <button onClick={toggleIndicadores} className="btn btn-secondary" style={{ padding: '8px 16px', fontSize: 13 }}>
+            {mostrarIndicadores ? 'Ocultar lista' : 'Ver / editar indicadores cargados'}
+          </button>
+        </div>
+        {indErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{indErr}</p>}
+
+        <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #eee' }}>
+          <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Agregar una combinación a mano</p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="text" placeholder="Código" value={nuevoCodigo}
+              onChange={e => setNuevoCodigo(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 100 }}
+            />
+            <input
+              type="text" placeholder="Significado" value={nuevoSignificado}
+              onChange={e => setNuevoSignificado(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, minWidth: 220 }}
+            />
+            <input
+              type="text" placeholder="IVA %" value={nuevoIva} inputMode="decimal"
+              onChange={e => setNuevoIva(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 90 }}
+            />
+            <input
+              type="text" placeholder="CABA % (opcional)" value={nuevoCaba} inputMode="decimal"
+              onChange={e => setNuevoCaba(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 140 }}
+            />
+            <input
+              type="text" placeholder="Provincial % (opcional)" value={nuevoProvincial} inputMode="decimal"
+              onChange={e => setNuevoProvincial(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 150 }}
+            />
+            <button className="btn btn-primary" disabled={indAltaGuardando} onClick={agregarIndicadorManual} style={{ padding: '8px 18px', fontSize: 14 }}>
+              {indAltaGuardando ? 'Agregando…' : 'Agregar'}
+            </button>
+          </div>
+          {indAltaErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{indAltaErr}</p>}
+        </div>
+
+        {mostrarIndicadores && (
+          <div style={{ marginTop: 18, overflowX: 'auto' }}>
+            {indCargando ? (
+              <p style={{ fontSize: 13, color: 'var(--muted2, #667)' }}>Cargando…</p>
+            ) : (
+              <table className="t" style={{ width: '100%', fontSize: 13 }}>
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Significado</th>
+                    <th>IVA</th>
+                    <th>CABA</th>
+                    <th>Provincial</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {indicadores.map(i => (
+                    <tr key={i.codigo}>
+                      <td><b>{i.codigo}</b></td>
+                      <td>{i.significado}</td>
+                      <td>{i.iva_pct}%</td>
+                      <td>{i.caba_pct != null ? `${i.caba_pct}%` : '—'}</td>
+                      <td>{i.provincial_pct != null ? `${i.provincial_pct}%` : '—'}</td>
+                      <td>
+                        <button onClick={() => borrarIndicador(i.codigo)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                          Borrar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {indicadores.length === 0 && (
+                    <tr><td colSpan={6} style={{ textAlign: 'center', padding: 20, color: 'var(--muted2, #667)' }}>Sin indicadores cargados</td></tr>
+                  )}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+      </section>
 
       <section className="portal-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>

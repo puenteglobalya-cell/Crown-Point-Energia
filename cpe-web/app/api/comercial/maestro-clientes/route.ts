@@ -36,6 +36,35 @@ export interface FilaMaestro {
 
 const TODAS_LAS_AREAS = ['ET/LT-PQ', 'PC-KK', 'RCLV', 'CH', 'PPCO']
 
+const EPSILON = 0.005
+
+function aproxIguales(a: number, b: number): boolean {
+  return Math.abs(a - b) < EPSILON
+}
+
+// Busca en el maestro de indicadores el código cuya combinación de IVA +
+// CABA + provincial coincide con la fila. Mientras el CABA de la fila no
+// esté definido (padrón AGIP sin ese CUIT todavía) no se busca nada, para
+// no mostrar un indicador que podría no corresponder.
+function buscarIndicador(indicadores: IndicadorMaestro[], caba: number | null, provincial: number | null): string | null {
+  if (caba === null) return null
+  const cabaNum = caba
+  const provincialNum = provincial ?? 0
+  const match = indicadores.find(i =>
+    aproxIguales(i.iva_pct, 21) &&
+    aproxIguales(i.caba_pct ?? 0, cabaNum) &&
+    aproxIguales(i.provincial_pct ?? 0, provincialNum),
+  )
+  return match?.codigo ?? null
+}
+
+interface IndicadorMaestro {
+  codigo: string
+  iva_pct: number
+  caba_pct: number | null
+  provincial_pct: number | null
+}
+
 export interface ClienteSugerido {
   cuit: string
   razonSocial: string
@@ -80,17 +109,27 @@ export async function GET(req: NextRequest) {
     cabaPorCuit = new Map((padronRows ?? []).map(r => [r.cuit, r.alicuota_percepcion]))
   }
 
-  const filas: FilaMaestro[] = (clientesAreas ?? []).map(ca => ({
-    id: ca.id,
-    cliente: ca.cliente,
-    cuit: ca.cuit,
-    area: ca.area,
-    provincia: PROVINCIA_POR_AREA[ca.area] ?? null,
-    percepcionProvincial: ca.percepcion_provincial ?? null,
-    iva: IVA_FIJO,
-    caba: cabaPorCuit.get(ca.cuit) ?? null,
-    indicador: null,
-  }))
+  const { data: indicadoresRows, error: indErr } = await db
+    .from('indicadores_impuestos')
+    .select('codigo, iva_pct, caba_pct, provincial_pct')
+  if (indErr) return NextResponse.json({ error: indErr.message }, { status: 500 })
+  const indicadores: IndicadorMaestro[] = indicadoresRows ?? []
+
+  const filas: FilaMaestro[] = (clientesAreas ?? []).map(ca => {
+    const caba = cabaPorCuit.get(ca.cuit) ?? null
+    const percepcionProvincial = ca.percepcion_provincial ?? null
+    return {
+      id: ca.id,
+      cliente: ca.cliente,
+      cuit: ca.cuit,
+      area: ca.area,
+      provincia: PROVINCIA_POR_AREA[ca.area] ?? null,
+      percepcionProvincial,
+      iva: IVA_FIJO,
+      caba,
+      indicador: buscarIndicador(indicadores, caba, percepcionProvincial),
+    }
+  })
 
   // Clientes SAP (del Excel/alta manual subido en Padrón AGIP) a los que
   // todavía les falta alguna área por cargar acá -- un cliente puede estar
