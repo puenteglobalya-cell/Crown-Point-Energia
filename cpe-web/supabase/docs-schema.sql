@@ -51,7 +51,8 @@ VALUES (
     'application/vnd.ms-excel',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'image/png',
-    'image/jpeg'
+    'image/jpeg',
+    'text/plain'
   ]
 )
 ON CONFLICT (id) DO NOTHING;
