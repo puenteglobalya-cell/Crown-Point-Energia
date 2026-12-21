@@ -25,10 +25,13 @@ export interface FilaMaestro {
   indicador: string | null
 }
 
+const TODAS_LAS_AREAS = ['ET/LT-PQ', 'PC-KK', 'RCLV', 'CH', 'PPCO']
+
 export interface ClienteSugerido {
   cuit: string
   razonSocial: string
   codigoSap: string
+  areasDisponibles: string[]
 }
 
 export async function GET(req: NextRequest) {
@@ -79,9 +82,10 @@ export async function GET(req: NextRequest) {
     indicador: null,
   }))
 
-  // Clientes SAP (del Excel/alta manual subido en Padrón AGIP) que todavía
-  // no tienen ninguna fila cliente×área cargada acá -- para sugerirlos en
-  // vez de tener que tipear cada uno a mano de cero.
+  // Clientes SAP (del Excel/alta manual subido en Padrón AGIP) a los que
+  // todavía les falta alguna área por cargar acá -- un cliente puede estar
+  // en más de un yacimiento, así que no se saca de la lista apenas tiene
+  // una sola área asignada, sólo cuando ya tiene las 5.
   const { data: sapRows, error: sapErr } = await db
     .from('sap_clientes')
     .select('cuit, razon_social, codigo_sap')
@@ -89,10 +93,18 @@ export async function GET(req: NextRequest) {
     .order('razon_social', { ascending: true })
   if (sapErr) return NextResponse.json({ error: sapErr.message }, { status: 500 })
 
-  const cuitsConArea = new Set((clientesAreas ?? []).map(ca => ca.cuit))
+  const areasPorCuit = new Map<string, Set<string>>()
+  for (const ca of clientesAreas ?? []) {
+    if (!areasPorCuit.has(ca.cuit)) areasPorCuit.set(ca.cuit, new Set())
+    areasPorCuit.get(ca.cuit)!.add(ca.area)
+  }
   const sugeridos: ClienteSugerido[] = (sapRows ?? [])
-    .filter(c => !cuitsConArea.has(c.cuit))
-    .map(c => ({ cuit: c.cuit, razonSocial: c.razon_social ?? '', codigoSap: c.codigo_sap }))
+    .map(c => {
+      const asignadas = areasPorCuit.get(c.cuit)
+      const areasDisponibles = TODAS_LAS_AREAS.filter(a => !asignadas?.has(a))
+      return { cuit: c.cuit, razonSocial: c.razon_social ?? '', codigoSap: c.codigo_sap, areasDisponibles }
+    })
+    .filter(c => c.areasDisponibles.length > 0)
 
   return NextResponse.json({ periodos, periodo, filas, sugeridos })
 }

@@ -15,7 +15,7 @@ type FilaMaestro = {
 }
 
 type ClienteArea = { id: string; cliente: string; cuit: string; area: string }
-type ClienteSugerido = { cuit: string; razonSocial: string; codigoSap: string }
+type ClienteSugerido = { cuit: string; razonSocial: string; codigoSap: string; areasDisponibles: string[] }
 
 const AREAS = ['ET/LT-PQ', 'PC-KK', 'RCLV', 'CH', 'PPCO'] as const
 
@@ -59,7 +59,7 @@ export default function MaestroClientesPage() {
   async function agregarSugerido(s: ClienteSugerido) {
     setAgregandoSugerido(s.cuit)
     try {
-      const area = areaSugerido[s.cuit] ?? 'ET/LT-PQ'
+      const area = areaSugerido[s.cuit] ?? s.areasDisponibles[0]
       const res = await fetch('/api/comercial/clientes-areas', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -173,11 +173,11 @@ export default function MaestroClientesPage() {
                     <td><b>{s.codigoSap}</b></td>
                     <td>
                       <select
-                        value={areaSugerido[s.cuit] ?? 'ET/LT-PQ'}
+                        value={areaSugerido[s.cuit] ?? s.areasDisponibles[0]}
                         onChange={e => setAreaSugerido(prev => ({ ...prev, [s.cuit]: e.target.value as typeof AREAS[number] }))}
                         style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ccc', fontSize: 13 }}
                       >
-                        {AREAS.map(a => <option key={a} value={a}>{a}</option>)}
+                        {s.areasDisponibles.map(a => <option key={a} value={a}>{a}</option>)}
                       </select>
                     </td>
                     <td>
