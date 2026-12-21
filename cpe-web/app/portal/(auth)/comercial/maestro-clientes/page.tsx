@@ -62,6 +62,7 @@ export default function MaestroClientesPage() {
   const [nuevoProvincial, setNuevoProvincial] = useState('')
   const [indAltaGuardando, setIndAltaGuardando] = useState(false)
   const [indAltaErr, setIndAltaErr] = useState('')
+  const [editandoCodigo, setEditandoCodigo] = useState<string | null>(null)
 
   async function cargarIndicadores() {
     setIndCargando(true)
@@ -121,10 +122,7 @@ export default function MaestroClientesPage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al agregar el indicador.')
-      setNuevoCodigo('')
-      setNuevoSignificado('')
-      setNuevoCaba('')
-      setNuevoProvincial('')
+      cancelarEdicionIndicador()
       await cargarIndicadores()
       await cargar(periodo ?? undefined)
     } catch (e) {
@@ -134,10 +132,30 @@ export default function MaestroClientesPage() {
     }
   }
 
+  function editarIndicador(i: IndicadorFila) {
+    setEditandoCodigo(i.codigo)
+    setNuevoCodigo(i.codigo)
+    setNuevoSignificado(i.significado)
+    setNuevoIva(String(i.iva_pct).replace('.', ','))
+    setNuevoCaba(i.caba_pct != null ? String(i.caba_pct).replace('.', ',') : '')
+    setNuevoProvincial(i.provincial_pct != null ? String(i.provincial_pct).replace('.', ',') : '')
+    setIndAltaErr('')
+  }
+
+  function cancelarEdicionIndicador() {
+    setEditandoCodigo(null)
+    setNuevoCodigo('')
+    setNuevoSignificado('')
+    setNuevoIva('21')
+    setNuevoCaba('')
+    setNuevoProvincial('')
+  }
+
   async function borrarIndicador(codigo: string) {
     if (!confirm(`¿Borrar el indicador ${codigo}?`)) return
     const res = await fetch(`/api/comercial/indicadores?codigo=${encodeURIComponent(codigo)}`, { method: 'DELETE' })
     if (res.ok) {
+      if (editandoCodigo === codigo) cancelarEdicionIndicador()
       await cargarIndicadores()
       await cargar(periodo ?? undefined)
     }
@@ -356,11 +374,14 @@ export default function MaestroClientesPage() {
         {indErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{indErr}</p>}
 
         <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #eee' }}>
-          <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Agregar una combinación a mano</p>
+          <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>
+            {editandoCodigo ? `Editando ${editandoCodigo}` : 'Agregar una combinación a mano'}
+          </p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <input
               type="text" placeholder="Código" value={nuevoCodigo}
               onChange={e => setNuevoCodigo(e.target.value)}
+              disabled={!!editandoCodigo}
               style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 100 }}
             />
             <input
@@ -384,8 +405,13 @@ export default function MaestroClientesPage() {
               style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 150 }}
             />
             <button className="btn btn-primary" disabled={indAltaGuardando} onClick={agregarIndicadorManual} style={{ padding: '8px 18px', fontSize: 14 }}>
-              {indAltaGuardando ? 'Agregando…' : 'Agregar'}
+              {indAltaGuardando ? 'Guardando…' : (editandoCodigo ? 'Guardar' : 'Agregar')}
             </button>
+            {editandoCodigo && (
+              <button className="btn btn-secondary" disabled={indAltaGuardando} onClick={cancelarEdicionIndicador} style={{ padding: '8px 18px', fontSize: 14 }}>
+                Cancelar
+              </button>
+            )}
           </div>
           {indAltaErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{indAltaErr}</p>}
         </div>
@@ -414,7 +440,10 @@ export default function MaestroClientesPage() {
                       <td>{i.iva_pct}%</td>
                       <td>{i.caba_pct != null ? `${i.caba_pct}%` : '—'}</td>
                       <td>{i.provincial_pct != null ? `${i.provincial_pct}%` : '—'}</td>
-                      <td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <button onClick={() => editarIndicador(i)} style={{ fontSize: 12, background: 'none', border: 'none', cursor: 'pointer', marginRight: 10 }}>
+                          Editar
+                        </button>
                         <button onClick={() => borrarIndicador(i.codigo)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
                           Borrar
                         </button>
