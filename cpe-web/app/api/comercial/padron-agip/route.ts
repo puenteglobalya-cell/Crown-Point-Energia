@@ -73,6 +73,21 @@ export async function POST(req: NextRequest) {
       const { error } = await db.from('padron_agip_historico').upsert(filas.slice(i, i + LOTE), { onConflict: 'periodo,cuit' })
       if (error) return NextResponse.json({ error: `Error guardando el historial del padrón: ${error.message}` }, { status: 500 })
     }
+
+    // Solo hace falta el historial reciente para el maestro de clientes --
+    // se borran los períodos más viejos y se dejan sólo los últimos 2.
+    const PERIODOS_A_CONSERVAR = 2
+    const { data: periodosRows } = await db
+      .from('padron_agip_historico')
+      .select('periodo, vigencia_desde')
+      .order('vigencia_desde', { ascending: false })
+    if (periodosRows) {
+      const periodosUnicos = [...new Set(periodosRows.map(p => p.periodo))]
+      const periodosABorrar = periodosUnicos.slice(PERIODOS_A_CONSERVAR)
+      if (periodosABorrar.length > 0) {
+        await db.from('padron_agip_historico').delete().in('periodo', periodosABorrar)
+      }
+    }
   }
 
   await logActivity({
