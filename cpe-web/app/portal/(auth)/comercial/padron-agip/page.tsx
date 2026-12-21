@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser'
+import { primerArchivoDeZip } from '@/lib/zip-lite'
 
 type MatchPadronAgip = {
   cuit: string
@@ -134,11 +135,23 @@ export default function PadronAgipPage() {
     setMatches(null)
     setPadronCargando(true)
     try {
+      let contenido: Blob = file
+      let nombre = file.name
+      if (/\.zip$/i.test(file.name)) {
+        setPadronProgreso('Descomprimiendo zip…')
+        try {
+          contenido = await primerArchivoDeZip(file)
+        } catch (e) {
+          throw new Error((e as Error).message)
+        }
+        nombre = file.name.replace(/\.zip$/i, '.txt')
+      }
+
       setPadronProgreso('Subiendo padrón…')
-      const path = `padron-agip/${Date.now()}-${file.name}`
+      const path = `padron-agip/${Date.now()}-${nombre}`
       const { error: uploadErr } = await supabase.storage
         .from('documents')
-        .upload(path, file, { upsert: false, contentType: 'text/plain' })
+        .upload(path, contenido, { upsert: false, contentType: 'text/plain' })
       if (uploadErr) throw new Error(`Error al subir el archivo: ${uploadErr.message}`)
 
       setPadronProgreso('Procesando y cruzando contra clientes SAP…')
@@ -275,15 +288,16 @@ export default function PadronAgipPage() {
       <section className="portal-section">
         <h2 className="portal-section__title">2. Padrón AGIP del período</h2>
         <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
-          Subí el archivo .txt del padrón (si lo bajaste comprimido en .rar/.zip, extraelo primero). Referencia:{' '}
+          Subí el archivo .txt del padrón, o el .zip tal como lo bajás de AGIP (se descomprime automáticamente acá
+          mismo, en tu navegador). Si lo bajaste en .rar, extraelo primero. Referencia:{' '}
           <a href={AGIP_REF_URL} target="_blank" rel="noopener noreferrer">agentes de recaudación — AGIP</a>.
         </p>
         <label className="btn btn-primary" style={{ cursor: 'pointer', padding: '10px 20px', fontSize: 14, display: 'inline-block' }}>
-          {padronCargando ? (padronProgreso || 'Procesando…') : 'Subir padrón (.txt)'}
+          {padronCargando ? (padronProgreso || 'Procesando…') : 'Subir padrón (.txt o .zip)'}
           <input
             ref={padronFileRef}
             type="file"
-            accept=".txt"
+            accept=".txt,.zip"
             hidden
             disabled={padronCargando || !sapTotal}
             onChange={e => { const f = e.target.files?.[0]; if (f) handlePadronFile(f) }}

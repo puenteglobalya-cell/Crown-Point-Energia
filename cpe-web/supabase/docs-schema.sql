@@ -45,7 +45,7 @@ VALUES (
   'documents',
   'documents',
   true,
-  52428800,
+  209715200,
   ARRAY[
     'application/pdf',
     'application/vnd.ms-excel',
