@@ -15,6 +15,7 @@ type FilaMaestro = {
 }
 
 type ClienteArea = { id: string; cliente: string; cuit: string; area: string }
+type ClienteSugerido = { cuit: string; razonSocial: string; codigoSap: string }
 
 const AREAS = ['ET/LT-PQ', 'PC-KK', 'RCLV', 'CH', 'PPCO'] as const
 
@@ -22,6 +23,9 @@ export default function MaestroClientesPage() {
   const [periodos, setPeriodos] = useState<string[]>([])
   const [periodo, setPeriodo] = useState<string | null>(null)
   const [filas, setFilas] = useState<FilaMaestro[]>([])
+  const [sugeridos, setSugeridos] = useState<ClienteSugerido[]>([])
+  const [areaSugerido, setAreaSugerido] = useState<Record<string, typeof AREAS[number]>>({})
+  const [agregandoSugerido, setAgregandoSugerido] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
   const [err, setErr] = useState('')
 
@@ -42,6 +46,7 @@ export default function MaestroClientesPage() {
       setPeriodos(data.periodos ?? [])
       setPeriodo(data.periodo ?? null)
       setFilas(data.filas ?? [])
+      setSugeridos(data.sugeridos ?? [])
     } catch (e) {
       setErr((e as Error).message)
     } finally {
@@ -50,6 +55,25 @@ export default function MaestroClientesPage() {
   }
 
   useEffect(() => { cargar() }, [])
+
+  async function agregarSugerido(s: ClienteSugerido) {
+    setAgregandoSugerido(s.cuit)
+    try {
+      const area = areaSugerido[s.cuit] ?? 'ET/LT-PQ'
+      const res = await fetch('/api/comercial/clientes-areas', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ cliente: s.razonSocial || s.cuit, cuit: s.cuit, area }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al agregar el cliente.')
+      await cargar(periodo ?? undefined)
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setAgregandoSugerido(null)
+    }
+  }
 
   async function agregarFila() {
     setAltaErr('')
@@ -122,6 +146,57 @@ export default function MaestroClientesPage() {
         </div>
         {altaErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{altaErr}</p>}
       </section>
+
+      {sugeridos.length > 0 && (
+        <section className="portal-section">
+          <h2 className="portal-section__title">Clientes sugeridos</h2>
+          <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
+            Clientes SAP que ya subiste en Padrón AGIP y todavía no están en el maestro — elegí el área y agregalos
+            sin tener que tipearlos de nuevo.
+          </p>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="t" style={{ width: '100%', fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th>CUIT</th>
+                  <th>Razón social</th>
+                  <th>Código SAP</th>
+                  <th>Área</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sugeridos.map(s => (
+                  <tr key={s.cuit}>
+                    <td>{s.cuit}</td>
+                    <td>{s.razonSocial || '—'}</td>
+                    <td><b>{s.codigoSap}</b></td>
+                    <td>
+                      <select
+                        value={areaSugerido[s.cuit] ?? 'ET/LT-PQ'}
+                        onChange={e => setAreaSugerido(prev => ({ ...prev, [s.cuit]: e.target.value as typeof AREAS[number] }))}
+                        style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #ccc', fontSize: 13 }}
+                      >
+                        {AREAS.map(a => <option key={a} value={a}>{a}</option>)}
+                      </select>
+                    </td>
+                    <td>
+                      <button
+                        className="btn btn-secondary"
+                        disabled={agregandoSugerido === s.cuit}
+                        onClick={() => agregarSugerido(s)}
+                        style={{ padding: '6px 14px', fontSize: 13 }}
+                      >
+                        {agregandoSugerido === s.cuit ? 'Agregando…' : 'Agregar'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section className="portal-section">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>

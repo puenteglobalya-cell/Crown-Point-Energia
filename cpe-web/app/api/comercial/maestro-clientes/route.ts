@@ -25,6 +25,12 @@ export interface FilaMaestro {
   indicador: string | null
 }
 
+export interface ClienteSugerido {
+  cuit: string
+  razonSocial: string
+  codigoSap: string
+}
+
 export async function GET(req: NextRequest) {
   const { user, permissions } = await getCurrentUserAndRole()
   if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -73,5 +79,20 @@ export async function GET(req: NextRequest) {
     indicador: null,
   }))
 
-  return NextResponse.json({ periodos, periodo, filas })
+  // Clientes SAP (del Excel/alta manual subido en Padrón AGIP) que todavía
+  // no tienen ninguna fila cliente×área cargada acá -- para sugerirlos en
+  // vez de tener que tipear cada uno a mano de cero.
+  const { data: sapRows, error: sapErr } = await db
+    .from('sap_clientes')
+    .select('cuit, razon_social, codigo_sap')
+    .eq('oculto', false)
+    .order('razon_social', { ascending: true })
+  if (sapErr) return NextResponse.json({ error: sapErr.message }, { status: 500 })
+
+  const cuitsConArea = new Set((clientesAreas ?? []).map(ca => ca.cuit))
+  const sugeridos: ClienteSugerido[] = (sapRows ?? [])
+    .filter(c => !cuitsConArea.has(c.cuit))
+    .map(c => ({ cuit: c.cuit, razonSocial: c.razon_social ?? '', codigoSap: c.codigo_sap }))
+
+  return NextResponse.json({ periodos, periodo, filas, sugeridos })
 }
