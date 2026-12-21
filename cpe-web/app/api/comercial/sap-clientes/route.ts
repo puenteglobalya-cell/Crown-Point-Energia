@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerAdminClient } from '@/lib/supabase'
-import { parsearClientesSapExcel } from '@/lib/parsers/padronAgip'
+import { parsearClientesSapExcel, normalizarCuit } from '@/lib/parsers/padronAgip'
 import { getCurrentUserAndRole, logActivity } from '@/lib/roles'
 import { isSameOrigin } from '@/lib/csrf'
 
 export const runtime = 'nodejs'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const { user, permissions } = await getCurrentUserAndRole()
   if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
@@ -19,13 +19,52 @@ export async function GET() {
     .limit(1)
     .maybeSingle()
 
+  // Con ?lista=1 devuelve además el detalle completo, para el listado
+  // editable de alta manual (no hace falta para la carga masiva por Excel).
+  if (req.nextUrl.searchParams.get('lista') === '1') {
+    const { data: filas, error } = await db
+      .from('sap_clientes')
+      .select('cuit, codigo_sap, razon_social, updated_at')
+      .order('razon_social', { ascending: true })
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ total: count ?? 0, ultimaCarga: ultimo?.updated_at ?? null, filas: filas ?? [] })
+  }
+
   return NextResponse.json({ total: count ?? 0, ultimaCarga: ultimo?.updated_at ?? null })
 }
 
+// Alta manual de un solo cliente (JSON), además de la carga masiva por Excel
+// (multipart/form-data) -- se distinguen por el content-type de la request.
 export async function POST(req: NextRequest) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const { user, permissions } = await getCurrentUserAndRole()
   if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+
+  const contentType = req.headers.get('content-type') ?? ''
+  if (contentType.includes('application/json')) {
+    const body = await req.json().catch(() => null)
+    const cuit = normalizarCuit(body?.cuit)
+    const codigoSap = String(body?.codigoSap ?? '').trim()
+    const razonSocial = String(body?.razonSocial ?? '').trim()
+
+    if (cuit.length < 10) return NextResponse.json({ error: 'El CUIT no es válido.' }, { status: 400 })
+    if (!codigoSap) return NextResponse.json({ error: 'Falta el código SAP.' }, { status: 400 })
+
+    const db = createSupabaseServerAdminClient()
+    const { data, error } = await db
+      .from('sap_clientes')
+      .upsert({ cuit, codigo_sap: codigoSap, razon_social: razonSocial, updated_at: new Date().toISOString() }, { onConflict: 'cuit' })
+      .select('cuit, codigo_sap, razon_social, updated_at')
+      .single()
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+    await logActivity({
+      userId: user.id, userEmail: user.email ?? '', action: 'crear_cliente_sap_manual',
+      resourceType: 'sap_clientes', metadata: { cuit, codigoSap, razonSocial },
+    })
+
+    return NextResponse.json({ fila: data })
+  }
 
   const form = await req.formData()
   const file = form.get('file')
@@ -60,4 +99,24 @@ export async function POST(req: NextRequest) {
   })
 
   return NextResponse.json({ total: clientes.length })
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const { user, permissions } = await getCurrentUserAndRole()
+  if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+
+  const cuit = normalizarCuit(req.nextUrl.searchParams.get('cuit'))
+  if (cuit.length < 10) return NextResponse.json({ error: 'Falta el CUIT a borrar.' }, { status: 400 })
+
+  const db = createSupabaseServerAdminClient()
+  const { error } = await db.from('sap_clientes').delete().eq('cuit', cuit)
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  await logActivity({
+    userId: user.id, userEmail: user.email ?? '', action: 'borrar_cliente_sap',
+    resourceType: 'sap_clientes', metadata: { cuit },
+  })
+
+  return NextResponse.json({ ok: true })
 }

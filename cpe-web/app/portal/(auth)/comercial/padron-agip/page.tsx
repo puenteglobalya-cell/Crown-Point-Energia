@@ -16,6 +16,8 @@ type MatchPadronAgip = {
   razonSocialSap: string
 }
 
+type ClienteSapFila = { cuit: string; codigo_sap: string; razon_social: string | null; updated_at: string }
+
 const AGIP_REF_URL = 'https://www.agip.gob.ar/agentes/agentes-de-recaudacion-e-informacion'
 
 export default function PadronAgipPage() {
@@ -26,6 +28,16 @@ export default function PadronAgipPage() {
   const [sapUltimaCarga, setSapUltimaCarga] = useState<string | null>(null)
   const [sapCargando, setSapCargando] = useState(false)
   const [sapErr, setSapErr] = useState('')
+
+  const [mostrarListaSap, setMostrarListaSap] = useState(false)
+  const [listaSap, setListaSap] = useState<ClienteSapFila[]>([])
+  const [listaSapCargando, setListaSapCargando] = useState(false)
+
+  const [nuevoCuit, setNuevoCuit] = useState('')
+  const [nuevoCodigoSap, setNuevoCodigoSap] = useState('')
+  const [nuevaRazonSocial, setNuevaRazonSocial] = useState('')
+  const [altaGuardando, setAltaGuardando] = useState(false)
+  const [altaErr, setAltaErr] = useState('')
 
   const [padronCargando, setPadronCargando] = useState(false)
   const [padronProgreso, setPadronProgreso] = useState('')
@@ -45,6 +57,59 @@ export default function PadronAgipPage() {
   }
 
   useEffect(() => { cargarEstadoSap() }, [])
+
+  async function cargarListaSap() {
+    setListaSapCargando(true)
+    try {
+      const res = await fetch('/api/comercial/sap-clientes?lista=1')
+      if (res.ok) {
+        const data = await res.json()
+        setListaSap(data.filas ?? [])
+      }
+    } finally {
+      setListaSapCargando(false)
+    }
+  }
+
+  async function toggleListaSap() {
+    const next = !mostrarListaSap
+    setMostrarListaSap(next)
+    if (next) await cargarListaSap()
+  }
+
+  async function agregarClienteManual() {
+    setAltaErr('')
+    if (nuevoCuit.replace(/\D/g, '').length < 10) { setAltaErr('El CUIT no es válido.'); return }
+    if (!nuevoCodigoSap.trim()) { setAltaErr('Falta el código SAP.'); return }
+    setAltaGuardando(true)
+    try {
+      const res = await fetch('/api/comercial/sap-clientes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ cuit: nuevoCuit, codigoSap: nuevoCodigoSap.trim(), razonSocial: nuevaRazonSocial.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Error al agregar el cliente.')
+      setNuevoCuit('')
+      setNuevoCodigoSap('')
+      setNuevaRazonSocial('')
+      await cargarEstadoSap()
+      if (mostrarListaSap) await cargarListaSap()
+    } catch (e) {
+      setAltaErr((e as Error).message)
+    } finally {
+      setAltaGuardando(false)
+    }
+  }
+
+  async function borrarClienteSap(cuit: string) {
+    if (!confirm(`¿Borrar el cliente con CUIT ${cuit}?`)) return
+    const res = await fetch(`/api/comercial/sap-clientes?cuit=${encodeURIComponent(cuit)}`, { method: 'DELETE' })
+    if (res.ok) {
+      await cargarEstadoSap()
+      await cargarListaSap()
+    }
+  }
 
   async function handleSapFile(file: File) {
     setSapErr('')
@@ -139,8 +204,72 @@ export default function PadronAgipPage() {
               ? `${sapTotal.toLocaleString('es-AR')} clientes cargados${sapUltimaCarga ? ` · última carga: ${new Date(sapUltimaCarga).toLocaleString('es-AR')}` : ''}`
               : 'Sin clientes cargados todavía'}
           </span>
+          <button onClick={toggleListaSap} className="btn btn-secondary" style={{ padding: '8px 16px', fontSize: 13 }}>
+            {mostrarListaSap ? 'Ocultar lista' : 'Ver / editar clientes cargados'}
+          </button>
         </div>
         {sapErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{sapErr}</p>}
+
+        <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #eee' }}>
+          <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Agregar un cliente a mano</p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="text" placeholder="CUIT" value={nuevoCuit}
+              onChange={e => setNuevoCuit(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 160 }}
+            />
+            <input
+              type="text" placeholder="Código SAP" value={nuevoCodigoSap}
+              onChange={e => setNuevoCodigoSap(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 160 }}
+            />
+            <input
+              type="text" placeholder="Razón social (opcional)" value={nuevaRazonSocial}
+              onChange={e => setNuevaRazonSocial(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, minWidth: 220 }}
+            />
+            <button className="btn btn-primary" disabled={altaGuardando} onClick={agregarClienteManual} style={{ padding: '8px 18px', fontSize: 14 }}>
+              {altaGuardando ? 'Agregando…' : 'Agregar'}
+            </button>
+          </div>
+          {altaErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{altaErr}</p>}
+        </div>
+
+        {mostrarListaSap && (
+          <div style={{ marginTop: 18, overflowX: 'auto' }}>
+            {listaSapCargando ? (
+              <p style={{ fontSize: 13, color: 'var(--muted2, #667)' }}>Cargando…</p>
+            ) : (
+              <table className="t" style={{ width: '100%', fontSize: 13 }}>
+                <thead>
+                  <tr>
+                    <th>CUIT</th>
+                    <th>Código SAP</th>
+                    <th>Razón social</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {listaSap.map(c => (
+                    <tr key={c.cuit}>
+                      <td>{c.cuit}</td>
+                      <td><b>{c.codigo_sap}</b></td>
+                      <td>{c.razon_social || '—'}</td>
+                      <td>
+                        <button onClick={() => borrarClienteSap(c.cuit)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                          Borrar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {listaSap.length === 0 && (
+                    <tr><td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--muted2, #667)' }}>Sin clientes cargados</td></tr>
+                  )}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="portal-section">
