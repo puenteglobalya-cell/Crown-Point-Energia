@@ -400,7 +400,7 @@ export default function MaestroClientesPage() {
               style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 140 }}
             />
             <input
-              type="text" placeholder="Provincial % (opcional)" value={nuevoProvincial} inputMode="decimal"
+              type="text" placeholder="Chubut % (opcional)" value={nuevoProvincial} inputMode="decimal"
               onChange={e => setNuevoProvincial(e.target.value)}
               style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ccc', fontSize: 14, width: 150 }}
             />
@@ -428,7 +428,7 @@ export default function MaestroClientesPage() {
                     <th>Significado</th>
                     <th>IVA</th>
                     <th>CABA</th>
-                    <th>Provincial</th>
+                    <th>Chubut</th>
                     <th></th>
                   </tr>
                 </thead>
