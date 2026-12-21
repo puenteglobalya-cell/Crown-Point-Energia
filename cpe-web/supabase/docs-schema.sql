@@ -52,7 +52,9 @@ VALUES (
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'image/png',
     'image/jpeg',
-    'text/plain'
+    'text/plain',
+    'application/zip',
+    'application/x-zip-compressed'
   ]
 )
 ON CONFLICT (id) DO NOTHING;

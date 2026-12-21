@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser'
-import { primerArchivoDeZip } from '@/lib/zip-lite'
 
 type MatchPadronAgip = {
   cuit: string
@@ -135,23 +134,13 @@ export default function PadronAgipPage() {
     setMatches(null)
     setPadronCargando(true)
     try {
-      let contenido: Blob = file
-      let nombre = file.name
-      if (/\.zip$/i.test(file.name)) {
-        setPadronProgreso('Descomprimiendo zip…')
-        try {
-          contenido = await primerArchivoDeZip(file)
-        } catch (e) {
-          throw new Error((e as Error).message)
-        }
-        nombre = file.name.replace(/\.zip$/i, '.txt')
-      }
+      const esZip = /\.zip$/i.test(file.name)
 
       setPadronProgreso('Subiendo padrón…')
-      const path = `padron-agip/${Date.now()}-${nombre}`
+      const path = `padron-agip/${Date.now()}-${file.name}`
       const { error: uploadErr } = await supabase.storage
         .from('documents')
-        .upload(path, contenido, { upsert: false, contentType: 'text/plain' })
+        .upload(path, file, { upsert: false, contentType: esZip ? 'application/zip' : 'text/plain' })
       if (uploadErr) throw new Error(`Error al subir el archivo: ${uploadErr.message}`)
 
       setPadronProgreso('Procesando y cruzando contra clientes SAP…')
@@ -288,8 +277,8 @@ export default function PadronAgipPage() {
       <section className="portal-section">
         <h2 className="portal-section__title">2. Padrón AGIP del período</h2>
         <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
-          Subí el archivo .txt del padrón, o el .zip tal como lo bajás de AGIP (se descomprime automáticamente acá
-          mismo, en tu navegador). Si lo bajaste en .rar, extraelo primero. Referencia:{' '}
+          Subí el .zip tal como lo bajás de AGIP (se sube comprimido, sin extraer nada, y se descomprime en el
+          servidor) o el .txt si ya lo extrajiste. Si lo bajaste en .rar, extraelo primero. Referencia:{' '}
           <a href={AGIP_REF_URL} target="_blank" rel="noopener noreferrer">agentes de recaudación — AGIP</a>.
         </p>
         <label className="btn btn-primary" style={{ cursor: 'pointer', padding: '10px 20px', fontSize: 14, display: 'inline-block' }}>

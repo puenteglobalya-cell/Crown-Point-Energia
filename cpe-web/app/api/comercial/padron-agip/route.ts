@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerAdminClient } from '@/lib/supabase'
 import { buscarClientesEnPadron, type ClienteSap } from '@/lib/parsers/padronAgip'
+import { extraerTxtDeZip } from '@/lib/zip-lite'
 import { getCurrentUserAndRole, logActivity } from '@/lib/roles'
 import { isSameOrigin } from '@/lib/csrf'
 
@@ -45,9 +46,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: descargaErr?.message ?? 'No se pudo descargar el padrón subido.' }, { status: 400 })
   }
 
+  // El .zip viaja comprimido tal cual hasta Storage (pesa una fracción del
+  // padrón real); se descomprime acá antes de parsearlo línea por línea.
+  let streamParaParsear: ReadableStream<Uint8Array>
+  if (/\.zip$/i.test(path)) {
+    try {
+      const txt = extraerTxtDeZip(await descarga.arrayBuffer())
+      streamParaParsear = new Blob([new Uint8Array(txt)]).stream()
+    } catch (e) {
+      await db.storage.from('documents').remove([path])
+      return NextResponse.json({ error: `Error al descomprimir el padrón: ${(e as Error).message}` }, { status: 400 })
+    }
+  } else {
+    streamParaParsear = descarga.stream()
+  }
+
   let matches, periodo
   try {
-    ;({ matches, periodo } = await buscarClientesEnPadron(descarga.stream(), clientesPorCuit))
+    ;({ matches, periodo } = await buscarClientesEnPadron(streamParaParsear, clientesPorCuit))
   } catch (e) {
     return NextResponse.json({ error: `Error leyendo el padrón: ${(e as Error).message}` }, { status: 400 })
   } finally {

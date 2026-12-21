@@ -1,11 +1,18 @@
-// Lector mínimo de .zip para el navegador, solo para extraer el .txt que
-// trae adentro el padrón AGIP (así el usuario no tiene que descomprimirlo a
-// mano antes de subirlo). Sin librerías externas -- soporta los dos
-// métodos de compresión de un zip estándar: 0 (sin comprimir) y 8
-// (deflate). Si el zip usa ZIP64 (>4GB o más de 65535 archivos, que no es
-// el caso de un padrón de unas pocas decenas de MB) o un método de
-// compresión distinto, tira un error pidiendo extraerlo a mano -- no hace
-// falta cubrir esos casos para este uso.
+// Lector mínimo de .zip, sin librerías externas, para extraer el .txt que
+// trae adentro el padrón AGIP. El .zip viaja comprimido tal cual desde el
+// navegador hasta Storage -- así el archivo que efectivamente se sube pesa
+// una fracción del padrón real (texto repetitivo, comprime muy bien) y no
+// pega contra los límites de tamaño de subida. La descompresión se hace acá,
+// del lado del servidor, con node:zlib (ver app/api/comercial/padron-agip) --
+// este módulo es server-only, no se importa desde ningún componente cliente.
+//
+// Soporta los dos métodos de compresión de un zip estándar: 0 (sin
+// comprimir) y 8 (deflate). Si el zip usa ZIP64 (>4GB o más de 65535
+// archivos, que no es el caso de un padrón de unas pocas decenas de MB) o un
+// método de compresión distinto, tira un error pidiendo extraerlo a mano --
+// no hace falta cubrir esos casos para este uso.
+
+import { inflateRawSync } from 'node:zlib'
 
 const EOCD_SIG = 0x06054b50
 const CD_SIG = 0x02014b50
@@ -57,10 +64,10 @@ function listarEntradas(buf: DataView): EntradaZip[] {
   return entradas
 }
 
-// Devuelve el contenido ya descomprimido del primer .txt que encuentre en
-// el zip (o el primer archivo, si ninguno termina en .txt).
-export async function primerArchivoDeZip(file: File): Promise<Blob> {
-  const buf = new DataView(await file.arrayBuffer())
+// Extrae y descomprime el primer .txt que encuentre dentro del zip (o el
+// primer archivo a secas, si ninguno termina en .txt).
+export function extraerTxtDeZip(buffer: ArrayBuffer): Buffer {
+  const buf = new DataView(buffer)
   const entradas = listarEntradas(buf)
   const entrada = entradas.find(e => /\.txt$/i.test(e.nombre)) ?? entradas[0]
   if (!entrada) throw new Error('El zip no tiene ningún archivo adentro.')
@@ -71,12 +78,9 @@ export async function primerArchivoDeZip(file: File): Promise<Blob> {
   const largoNombreLocal = buf.getUint16(entrada.offsetLocal + 26, true)
   const largoExtraLocal = buf.getUint16(entrada.offsetLocal + 28, true)
   const inicioDatos = entrada.offsetLocal + 30 + largoNombreLocal + largoExtraLocal
-  const datos = new Uint8Array(buf.buffer, buf.byteOffset + inicioDatos, entrada.tamComprimido)
+  const datos = Buffer.from(buffer, inicioDatos, entrada.tamComprimido)
 
-  if (entrada.metodo === 0) return new Blob([datos])
-  if (entrada.metodo === 8) {
-    const stream = new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-    return await new Response(stream).blob()
-  }
+  if (entrada.metodo === 0) return Buffer.from(datos)
+  if (entrada.metodo === 8) return inflateRawSync(datos)
   throw new Error(`El archivo dentro del zip usa un método de compresión no soportado (${entrada.metodo}) -- extraelo a mano y subí el .txt.`)
 }
