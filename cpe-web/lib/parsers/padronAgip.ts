@@ -82,15 +82,27 @@ export async function parsearClientesSapExcel(buffer: ArrayBuffer): Promise<Clie
   const wsKna1 = wb.worksheets.find(w => /KNA1/i.test(w.name))
   if (wsKna1) {
     const clientes = parsearClientesSapKna1(wsKna1)
-    if (clientes.length > 0) return clientes
+    if (clientes.length > 0) return dedupePorCuit(clientes)
   }
 
   for (const ws of wb.worksheets) {
     const clientes = parsearClientesSapGenerico(ws)
-    if (clientes.length > 0) return clientes
+    if (clientes.length > 0) return dedupePorCuit(clientes)
   }
 
   throw new Error('No se encontraron columnas de CUIT y código SAP reconocibles en el Excel (se esperaba la hoja KNA1, o columnas tipo "NIF"/"CUIT" y "código SAP").')
+}
+
+// El mismo CUIT puede aparecer más de una vez en el Excel (p. ej. un cliente
+// con dos códigos antiguos de migración); un solo upsert con filas repetidas
+// para la misma clave de conflicto falla en Postgres ("ON CONFLICT DO UPDATE
+// command cannot affect row a second time"), así que se deduplica antes de
+// guardar -- se queda con la última aparición, igual que haría un upsert
+// fila por fila.
+function dedupePorCuit(clientes: ClienteSap[]): ClienteSap[] {
+  const porCuit = new Map<string, ClienteSap>()
+  for (const c of clientes) porCuit.set(c.cuit, c)
+  return [...porCuit.values()]
 }
 
 // ─── Padrón AGIP (agentes de percepción/retención de IIBB, CABA) ──────────
