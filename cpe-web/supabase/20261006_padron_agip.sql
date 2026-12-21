@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS sap_clientes (
   cuit          TEXT PRIMARY KEY,
   codigo_sap    TEXT NOT NULL,
   razon_social  TEXT,
+  oculto        BOOLEAN NOT NULL DEFAULT false,
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE sap_clientes ENABLE ROW LEVEL SECURITY;

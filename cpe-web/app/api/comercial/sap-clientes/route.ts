@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('lista') === '1') {
     const { data: filas, error } = await db
       .from('sap_clientes')
-      .select('cuit, codigo_sap, razon_social, updated_at')
+      .select('cuit, codigo_sap, razon_social, oculto, updated_at')
       .order('razon_social', { ascending: true })
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ total: count ?? 0, ultimaCarga: ultimo?.updated_at ?? null, filas: filas ?? [] })
@@ -99,6 +99,30 @@ export async function POST(req: NextRequest) {
   })
 
   return NextResponse.json({ total: clientes.length })
+}
+
+// Ocultar/mostrar un cliente (no lo borra -- un cliente oculto deja de
+// aparecer en el cruce de cualquier carga futura del padrón AGIP).
+export async function PATCH(req: NextRequest) {
+  if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const { user, permissions } = await getCurrentUserAndRole()
+  if (!user || !permissions.has('view_comercial')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+
+  const body = await req.json().catch(() => null)
+  const cuit = normalizarCuit(body?.cuit)
+  const oculto = Boolean(body?.oculto)
+  if (cuit.length < 10) return NextResponse.json({ error: 'Falta el CUIT.' }, { status: 400 })
+
+  const db = createSupabaseServerAdminClient()
+  const { error } = await db.from('sap_clientes').update({ oculto }).eq('cuit', cuit)
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  await logActivity({
+    userId: user.id, userEmail: user.email ?? '', action: oculto ? 'ocultar_cliente_sap' : 'mostrar_cliente_sap',
+    resourceType: 'sap_clientes', metadata: { cuit },
+  })
+
+  return NextResponse.json({ ok: true })
 }
 
 export async function DELETE(req: NextRequest) {

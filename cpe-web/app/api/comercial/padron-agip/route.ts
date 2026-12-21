@@ -31,9 +31,12 @@ export async function POST(req: NextRequest) {
 
   const db = createSupabaseServerAdminClient()
 
+  // Un cliente oculto no se cruza contra el padrón -- se excluye acá, no
+  // solo en la vista, así no vuelve a aparecer en ninguna carga futura.
   const { data: clientesRows, error: clientesErr } = await db
     .from('sap_clientes')
     .select('cuit, codigo_sap, razon_social')
+    .eq('oculto', false)
   if (clientesErr) return NextResponse.json({ error: clientesErr.message }, { status: 500 })
   if (!clientesRows || clientesRows.length === 0) {
     return NextResponse.json({ error: 'No hay clientes SAP cargados todavía -- subí primero el Excel de clientes.' }, { status: 400 })

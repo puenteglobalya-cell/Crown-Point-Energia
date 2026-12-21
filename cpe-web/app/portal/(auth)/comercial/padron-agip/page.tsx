@@ -16,7 +16,7 @@ type MatchPadronAgip = {
   razonSocialSap: string
 }
 
-type ClienteSapFila = { cuit: string; codigo_sap: string; razon_social: string | null; updated_at: string }
+type ClienteSapFila = { cuit: string; codigo_sap: string; razon_social: string | null; oculto: boolean; updated_at: string }
 
 const AGIP_REF_URL = 'https://www.agip.gob.ar/agentes/agentes-de-recaudacion-e-informacion'
 
@@ -109,6 +109,21 @@ export default function PadronAgipPage() {
       await cargarEstadoSap()
       await cargarListaSap()
     }
+  }
+
+  // Ocultar no borra el cliente -- sólo lo saca del cruce del padrón (acá y
+  // en cualquier carga futura). Si la grilla de resultados del padrón está
+  // mostrando esta fila, se saca de ahí al toque, sin tener que re-procesar
+  // el padrón de nuevo.
+  async function ocultarClienteSap(cuit: string, oculto: boolean) {
+    const res = await fetch('/api/comercial/sap-clientes', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cuit, oculto }),
+    })
+    if (!res.ok) return
+    if (mostrarListaSap) await cargarListaSap()
+    if (oculto) setMatches(prev => prev ? prev.filter(m => m.cuit !== cuit) : prev)
   }
 
   async function handleSapFile(file: File) {
@@ -258,14 +273,20 @@ export default function PadronAgipPage() {
                     <th>Código SAP</th>
                     <th>Razón social</th>
                     <th></th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {listaSap.map(c => (
-                    <tr key={c.cuit}>
+                    <tr key={c.cuit} style={c.oculto ? { opacity: 0.5 } : undefined}>
                       <td>{c.cuit}</td>
                       <td><b>{c.codigo_sap}</b></td>
-                      <td>{c.razon_social || '—'}</td>
+                      <td>{c.razon_social || '—'}{c.oculto ? ' (oculto)' : ''}</td>
+                      <td>
+                        <button onClick={() => ocultarClienteSap(c.cuit, !c.oculto)} style={{ fontSize: 12, background: 'none', border: 'none', cursor: 'pointer' }}>
+                          {c.oculto ? 'Mostrar' : 'Ocultar'}
+                        </button>
+                      </td>
                       <td>
                         <button onClick={() => borrarClienteSap(c.cuit)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
                           Borrar
@@ -274,7 +295,7 @@ export default function PadronAgipPage() {
                     </tr>
                   ))}
                   {listaSap.length === 0 && (
-                    <tr><td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--muted2, #667)' }}>Sin clientes cargados</td></tr>
+                    <tr><td colSpan={5} style={{ textAlign: 'center', padding: 20, color: 'var(--muted2, #667)' }}>Sin clientes cargados</td></tr>
                   )}
                 </tbody>
               </table>
@@ -334,6 +355,7 @@ export default function PadronAgipPage() {
                   <th>Alícuota percepción</th>
                   <th>Alícuota retención</th>
                   <th>Vigencia</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -345,10 +367,15 @@ export default function PadronAgipPage() {
                     <td>{m.alicuotaPercepcion.toFixed(2).replace('.', ',')}%</td>
                     <td>{m.alicuotaRetencion.toFixed(2).replace('.', ',')}%</td>
                     <td>{m.vigenciaDesde} a {m.vigenciaHasta}</td>
+                    <td>
+                      <button onClick={() => ocultarClienteSap(m.cuit, true)} style={{ fontSize: 12, color: 'var(--rojo, #c0392b)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                        Ocultar
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {filtrados.length === 0 && (
-                  <tr><td colSpan={6} style={{ textAlign: 'center', padding: 20, color: 'var(--muted2, #667)' }}>Sin resultados</td></tr>
+                  <tr><td colSpan={7} style={{ textAlign: 'center', padding: 20, color: 'var(--muted2, #667)' }}>Sin resultados</td></tr>
                 )}
               </tbody>
             </table>
