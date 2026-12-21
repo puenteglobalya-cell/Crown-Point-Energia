@@ -17,6 +17,18 @@ const securityHeaders = [
 ]
 
 const nextConfig = {
+  // node-unrar-js carga su .wasm con una ruta relativa a su propio archivo --
+  // si webpack lo empaqueta junto con la ruta, esa ruta se rompe. Se deja
+  // como paquete externo para que se cargue tal cual desde node_modules, y se
+  // fuerza a incluir el .wasm en el trace de Vercel (el tracer automático no
+  // lo detecta porque unrar.js arma el path del archivo en tiempo de
+  // ejecución en vez de con un require() o import() literal).
+  experimental: {
+    serverComponentsExternalPackages: ['node-unrar-js'],
+    outputFileTracingIncludes: {
+      '/api/comercial/padron-agip': ['./node_modules/node-unrar-js/dist/js/unrar.wasm'],
+    },
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'crownpointenergy.com' },

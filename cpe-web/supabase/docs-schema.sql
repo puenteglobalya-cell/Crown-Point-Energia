@@ -54,7 +54,10 @@ VALUES (
     'image/jpeg',
     'text/plain',
     'application/zip',
-    'application/x-zip-compressed'
+    'application/x-zip-compressed',
+    'application/x-rar-compressed',
+    'application/vnd.rar',
+    'application/x-rar'
   ]
 )
 ON CONFLICT (id) DO NOTHING;

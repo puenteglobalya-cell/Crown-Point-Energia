@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerAdminClient } from '@/lib/supabase'
 import { buscarClientesEnPadron, type ClienteSap } from '@/lib/parsers/padronAgip'
 import { extraerTxtDeZip } from '@/lib/zip-lite'
+import { extraerTxtDeRar } from '@/lib/rar-lite'
 import { getCurrentUserAndRole, logActivity } from '@/lib/roles'
 import { isSameOrigin } from '@/lib/csrf'
 
@@ -46,12 +47,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: descargaErr?.message ?? 'No se pudo descargar el padrón subido.' }, { status: 400 })
   }
 
-  // El .zip viaja comprimido tal cual hasta Storage (pesa una fracción del
-  // padrón real); se descomprime acá antes de parsearlo línea por línea.
+  // El .zip/.rar viaja comprimido tal cual hasta Storage (pesa una fracción
+  // del padrón real); se descomprime acá antes de parsearlo línea por línea.
   let streamParaParsear: ReadableStream<Uint8Array>
-  if (/\.zip$/i.test(path)) {
+  if (/\.zip$/i.test(path) || /\.rar$/i.test(path)) {
     try {
-      const txt = extraerTxtDeZip(await descarga.arrayBuffer())
+      const buf = await descarga.arrayBuffer()
+      const txt = /\.rar$/i.test(path) ? await extraerTxtDeRar(buf) : extraerTxtDeZip(buf)
       streamParaParsear = new Blob([new Uint8Array(txt)]).stream()
     } catch (e) {
       await db.storage.from('documents').remove([path])

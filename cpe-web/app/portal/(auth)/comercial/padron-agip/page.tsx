@@ -135,12 +135,14 @@ export default function PadronAgipPage() {
     setPadronCargando(true)
     try {
       const esZip = /\.zip$/i.test(file.name)
+      const esRar = /\.rar$/i.test(file.name)
+      const contentType = esZip ? 'application/zip' : esRar ? 'application/x-rar-compressed' : 'text/plain'
 
       setPadronProgreso('Subiendo padrón…')
       const path = `padron-agip/${Date.now()}-${file.name}`
       const { error: uploadErr } = await supabase.storage
         .from('documents')
-        .upload(path, file, { upsert: false, contentType: esZip ? 'application/zip' : 'text/plain' })
+        .upload(path, file, { upsert: false, contentType })
       if (uploadErr) throw new Error(`Error al subir el archivo: ${uploadErr.message}`)
 
       setPadronProgreso('Procesando y cruzando contra clientes SAP…')
@@ -277,16 +279,16 @@ export default function PadronAgipPage() {
       <section className="portal-section">
         <h2 className="portal-section__title">2. Padrón AGIP del período</h2>
         <p style={{ fontSize: 13, color: 'var(--muted2, #667)', marginBottom: 12 }}>
-          Subí el .zip tal como lo bajás de AGIP (se sube comprimido, sin extraer nada, y se descomprime en el
-          servidor) o el .txt si ya lo extrajiste. Si lo bajaste en .rar, extraelo primero. Referencia:{' '}
+          Subí el .rar o .zip tal como lo bajás de AGIP (se sube comprimido, sin extraer nada, y se descomprime acá
+          en el servidor) o el .txt si ya lo extrajiste a mano. Referencia:{' '}
           <a href={AGIP_REF_URL} target="_blank" rel="noopener noreferrer">agentes de recaudación — AGIP</a>.
         </p>
         <label className="btn btn-primary" style={{ cursor: 'pointer', padding: '10px 20px', fontSize: 14, display: 'inline-block' }}>
-          {padronCargando ? (padronProgreso || 'Procesando…') : 'Subir padrón (.txt o .zip)'}
+          {padronCargando ? (padronProgreso || 'Procesando…') : 'Subir padrón (.rar, .zip o .txt)'}
           <input
             ref={padronFileRef}
             type="file"
-            accept=".txt,.zip"
+            accept=".txt,.zip,.rar"
             hidden
             disabled={padronCargando || !sapTotal}
             onChange={e => { const f = e.target.files?.[0]; if (f) handlePadronFile(f) }}
