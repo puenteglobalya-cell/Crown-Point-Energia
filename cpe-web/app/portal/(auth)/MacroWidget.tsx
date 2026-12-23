@@ -355,6 +355,14 @@ td{padding:6px 12px;border-bottom:1px solid #eee}
 
           {/* Export / share */}
           <div className="macro-actions">
+            <a
+              href="/api/macro/export"
+              download
+              className="btn"
+              style={{ fontSize: 12, padding: '6px 16px', textDecoration: 'none' }}
+            >
+              ↓ Excel
+            </a>
             <button
               onClick={handleExport}
               className="btn"

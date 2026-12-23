@@ -9,6 +9,7 @@ export type XlsxCol<T> = {
   header: string
   width?: number
   type?: 'text' | 'date' | 'number'
+  numFmt?: string // reemplaza el formato por defecto del type
   get: (row: T) => unknown
 }
 
@@ -45,7 +46,8 @@ export async function buildXlsxResponse<T>(opts: {
   columns.forEach((c, i) => {
     const col = ws.getColumn(i + 1)
     col.width = c.width ?? 18
-    if (c.type === 'date') col.numFmt = DATE_FMT
+    if (c.numFmt) col.numFmt = c.numFmt
+    else if (c.type === 'date') col.numFmt = DATE_FMT
     else if (c.type === 'number') col.numFmt = '#,##0.00'
     else col.numFmt = '@' // text — Excel won't reinterpret phones/ids/emails
   })
