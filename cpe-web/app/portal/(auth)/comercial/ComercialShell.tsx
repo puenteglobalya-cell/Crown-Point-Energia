@@ -14,6 +14,11 @@ const NAV_ITEMS: { id: ViewId; label: string; badge?: string }[] = [
   { id: 'anexos',      label: 'Anexos / Links' },
 ]
 
+const BADGE_STYLE: React.CSSProperties = {
+  fontSize: 9.5, fontWeight: 700, color: '#0F172A', background: '#E2E8F0',
+  borderRadius: 999, padding: '2px 7px', letterSpacing: '.03em',
+}
+
 const TITULOS: Record<ViewId, string> = {
   resumen:     'Resumen Ejecutivo',
   curvas:      'Curvas de Gestión',
@@ -24,7 +29,7 @@ const TITULOS: Record<ViewId, string> = {
 }
 
 export default function ComercialShell({
-  resumen, curvas, calendario, indicadores, tablero, anexos, verAccesos,
+  resumen, curvas, calendario, indicadores, tablero, anexos, verAccesos, eventosHoyManana,
 }: {
   resumen: ReactNode
   curvas: ReactNode
@@ -33,11 +38,15 @@ export default function ComercialShell({
   tablero: ReactNode
   anexos: ReactNode
   verAccesos: boolean
+  eventosHoyManana?: number
 }) {
   const [vista, setVista] = useState<ViewId>('resumen')
   const [sidebarAbierto, setSidebarAbierto] = useState(false)
 
-  const items = verAccesos ? NAV_ITEMS : NAV_ITEMS.filter(i => i.id !== 'anexos')
+  const baseItems = eventosHoyManana
+    ? NAV_ITEMS.map(i => i.id === 'calendario' ? { ...i, badge: String(eventosHoyManana) } : i)
+    : NAV_ITEMS
+  const items = verAccesos ? baseItems : baseItems.filter(i => i.id !== 'anexos')
 
   useEffect(() => {
     function onNav(e: Event) {
@@ -105,14 +114,7 @@ export default function ComercialShell({
                     }}
                   >
                     <span>{item.label}</span>
-                    {item.badge && (
-                      <span style={{
-                        fontSize: 9.5, fontWeight: 700, color: '#0F172A', background: '#E2E8F0',
-                        borderRadius: 999, padding: '2px 7px', letterSpacing: '.03em',
-                      }}>
-                        {item.badge}
-                      </span>
-                    )}
+                    {item.badge && <span style={BADGE_STYLE}>{item.badge}</span>}
                   </button>
                 </li>
               )

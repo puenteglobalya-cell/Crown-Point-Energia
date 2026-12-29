@@ -133,14 +133,29 @@ export default async function ComercialPage() {
         />
       </div>
 
-      <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 20, marginBottom: 32 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+      <div style={{
+        background: '#F8FAFC', border: '1px solid #E2E8F0', borderLeft: '4px solid #334155',
+        borderRadius: 12, padding: 20, marginBottom: 32,
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
           <h3 style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', margin: 0 }}>Agenda — hoy y mañana</h3>
-          <NavButton target="calendario" style={navCardBtnStyle}>Ver calendario completo →</NavButton>
+          <NavButton
+            target="calendario"
+            style={{
+              fontSize: 12.5, fontWeight: 600, color: '#334155', background: '#FFFFFF',
+              border: '1px solid #CBD5E1', borderRadius: 8, padding: '7px 14px', cursor: 'pointer',
+            }}
+          >
+            Ver calendario completo →
+          </NavButton>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>
+        <div className="cs-agenda-cols" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 0 }}>
+          <style>{`@media (min-width: 640px) { .cs-agenda-cols { grid-template-columns: 1fr 1fr !important; column-gap: 24px; } .cs-agenda-cols > div:first-child { border-right: 1px solid #E2E8F0; padding-right: 24px; } }`}</style>
           <AgendaDia titulo="Hoy" notas={notasHoy} coloresPorTipo={coloresPorTipo} />
-          <AgendaDia titulo="Mañana" notas={notasManana} coloresPorTipo={coloresPorTipo} />
+          <div style={{ paddingTop: 20 }} className="cs-agenda-manana">
+            <style>{`@media (min-width: 640px) { .cs-agenda-manana { padding-top: 0 !important; padding-left: 0; } }`}</style>
+            <AgendaDia titulo="Mañana" notas={notasManana} coloresPorTipo={coloresPorTipo} />
+          </div>
         </div>
       </div>
 
@@ -226,6 +241,7 @@ export default async function ComercialPage() {
       tablero={tablero}
       anexos={anexos}
       verAccesos={verAccesos}
+      eventosHoyManana={notasHoy.length + notasManana.length}
     />
   )
 }
@@ -284,19 +300,29 @@ function AgendaDia({
           {notas.map(n => (
             <li key={n.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
               <span style={{
-                width: 8, height: 8, borderRadius: '50%', marginTop: 5, flexShrink: 0,
+                width: 8, height: 8, borderRadius: '50%', marginTop: 6, flexShrink: 0,
                 background: coloresPorTipo.get(n.tipo ?? '') ?? '#2a8a9e',
               }} />
-              <div>
-                <p style={{ fontSize: 13, fontWeight: 600, color: n.hecho ? '#94A3B8' : '#0F172A', margin: 0, textDecoration: n.hecho ? 'line-through' : 'none' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                <p style={{ fontSize: 13.5, fontWeight: 700, color: n.hecho ? '#94A3B8' : '#0F172A', margin: 0, textDecoration: n.hecho ? 'line-through' : 'none' }}>
                   {n.texto}
                 </p>
                 {(n.hora_inicio || n.modalidad) && (
-                  <p style={{ fontSize: 11.5, color: '#64748B', margin: '2px 0 0' }}>
-                    {n.hora_inicio ? `${n.hora_inicio}${n.hora_fin ? `–${n.hora_fin}` : ''}` : ''}
-                    {n.hora_inicio && n.modalidad ? ' · ' : ''}
-                    {n.modalidad === 'presencial' ? 'Presencial' : n.modalidad === 'virtual' ? 'Virtual' : ''}
-                  </p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {n.hora_inicio && (
+                      <span style={{
+                        fontSize: 11, fontWeight: 700, color: '#334155', background: '#E2E8F0',
+                        borderRadius: 999, padding: '2px 9px', letterSpacing: '.01em',
+                      }}>
+                        {n.hora_inicio}{n.hora_fin ? `–${n.hora_fin}` : ''}
+                      </span>
+                    )}
+                    {n.modalidad && (
+                      <span style={{ fontSize: 11.5, color: '#64748B' }}>
+                        {n.modalidad === 'presencial' ? 'Presencial' : 'Virtual'}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             </li>
