@@ -634,6 +634,8 @@ table.t .tot td{background:rgba(181,97,26,.05);font-weight:700;color:var(--naran
       ? `<div class="arow"><span class="albl">Premio (us$/bbl)</span><span class="aval pos">+${f(Math.abs(areas.ET.descuento))}</span></div>`
       : `<div class="arow"><span class="albl">Descuento (us$/bbl)</span><span class="aval neg">(${f(areas.ET.descuento)})</span></div>`) : ''}
     ${premioET ? `<div class="arow"><span class="albl">Premio (us$/bbl)</span><span class="aval pos">+${f(Math.abs(premioET))}</span></div>` : ''}
+    ${areas.ET.ddee_pct != null ? `<div class="arow"><span class="albl">DDEE</span><span class="aval">${f(areas.ET.ddee_pct * 100, 1)}%</span></div>` : ''}
+    ${areas.ET.iibb_pct != null ? `<div class="arow"><span class="albl">IIBB</span><span class="aval">${f(areas.ET.iibb_pct * 100, 1)}%</span></div>` : ''}
     ${tarifaExportUsdBbl > 0 ? `<div class="arow"><span class="albl">Derechos de Exportación (us$/bbl)</span><span class="aval neg">(${f(tarifaExportUsdBbl)})</span></div>` : ''}`
     })()}
     <div class="arow"><span class="albl">Precio neto (us$/bbl)</span><span class="aval hi">${f(areas.ET.precio_neto)}</span></div>
@@ -673,6 +675,8 @@ table.t .tot td{background:rgba(181,97,26,.05);font-weight:700;color:var(--naran
     ${areas.PCKK.descuento_fijo ? (areas.PCKK.descuento_fijo < 0
       ? `<div class="arow"><span class="albl">Premio Cañadón Seco (us$/bbl)</span><span class="aval pos">+${f(Math.abs(areas.PCKK.descuento_fijo))}</span></div>`
       : `<div class="arow"><span class="albl">Descuento Cañadón Seco (us$/bbl)</span><span class="aval neg">(${f(areas.PCKK.descuento_fijo)})</span></div>`) : ''}
+    ${areas.PCKK.ddee_pct != null ? `<div class="arow"><span class="albl">DDEE</span><span class="aval">${f(areas.PCKK.ddee_pct * 100, 1)}%</span></div>` : ''}
+    ${areas.PCKK.iibb_pct != null ? `<div class="arow"><span class="albl">IIBB</span><span class="aval">${f(areas.PCKK.iibb_pct * 100, 1)}%</span></div>` : ''}
     ${(() => {
       // Derechos de Exportación de PC-KK, mismo criterio que ET: residuo
       // exacto entre el Brent base y el Precio estimado real, para que la

@@ -86,6 +86,8 @@ export interface AreaOil {
   descuento?: number
   descuento_fijo?: number
   premio?: number
+  ddee_pct?: number // Derechos de Exportación -- tal como viene de la hoja (retención, no alícuota)
+  iibb_pct?: number // IIBB -- idem, tal como viene de la hoja (retención, no alícuota)
 }
 
 export interface AreaGas {
@@ -308,6 +310,11 @@ export async function parsearIngresosExcel(file: File): Promise<DatosIngresos> {
   const inkindPct = buscarFila(detalle, 'In kind / producción')
   const inkindUs  = buscarFila(detalle, 'In kind valorizado')
 
+  // DDEE / IIBB tal como vienen en la hoja (ET y PC-KK únicamente -- CH y
+  // RCLV no tienen esta apertura) -- se muestran tal cual, sin reinterpretar.
+  const ddeeRow = buscarFila(detalle, 'DDEE')
+  const iibbRow = buscarFila(detalle, 'IIBB')
+
   const gasProd = buscarFila(detalle, /Neto.*Gas|Gas.*Neto/, true)
   const gasPrec = buscarFila(detalle, /us.*mcf|mcf.*us/, true)
 
@@ -427,6 +434,8 @@ export async function parsearIngresosExcel(file: File): Promise<DatosIngresos> {
         stock_us:      num(stockUs?.[2]),
         descuento:     buscarValor(detalle, 'Descuento', 2) ?? 0,
         premio:        buscarValor(detalle, 'Premios', 2) ?? 0,
+        ddee_pct:      ddeeRow?.[2] != null ? num(ddeeRow[2]) : undefined,
+        iibb_pct:      iibbRow?.[2] != null ? num(iibbRow[2]) : undefined,
       },
       PCKK: {
         prod_100_m3d:  num(prod100?.[3]),
@@ -446,6 +455,8 @@ export async function parsearIngresosExcel(file: File): Promise<DatosIngresos> {
         in_kind_us:    inkindUs?.[3]   != null ? num(inkindUs?.[3])   : undefined,
         descuento:      buscarValor(detalle, 'Descuento', 3) ?? 0,
         descuento_fijo: buscarValor(detalle, 'Cañadon Seco', 3) ?? buscarValor(detalle, 'Cañadón Seco', 3) ?? 0,
+        ddee_pct:       ddeeRow?.[3] != null ? num(ddeeRow[3]) : undefined,
+        iibb_pct:       iibbRow?.[3] != null ? num(iibbRow[3]) : undefined,
       },
       CH: {
         prod_100_m3d:  num(prod100?.[4]),
