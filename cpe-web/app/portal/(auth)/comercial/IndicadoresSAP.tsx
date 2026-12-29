@@ -175,6 +175,7 @@ export default function IndicadoresSAP({
           </div>
           {porCliente.map(([cliente, filasCliente]) => {
             const abierto = expandidos.has(cliente)
+            const pendientes = filasCliente.filter(f => !f.indicador).length
             return (
               <div key={cliente} style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, overflow: 'hidden' }}>
                 <button
@@ -186,6 +187,14 @@ export default function IndicadoresSAP({
                 >
                   <span style={{ fontSize: 14, fontWeight: 700, color: '#0F172A' }}>{cliente}</span>
                   <span style={{ fontSize: 12, color: '#64748B', display: 'flex', alignItems: 'center', gap: 10 }}>
+                    {pendientes > 0 && (
+                      <span style={{
+                        fontSize: 10.5, fontWeight: 700, color: '#B45309', background: '#FEF3C7',
+                        border: '1px solid #FDE68A', borderRadius: 999, padding: '2px 9px',
+                      }}>
+                        {pendientes === filasCliente.length ? 'Sin asignar' : `${pendientes} pendiente${pendientes !== 1 ? 's' : ''}`}
+                      </span>
+                    )}
                     {filasCliente.length} área{filasCliente.length !== 1 ? 's' : ''}
                     <span style={{ fontSize: 14, transform: abierto ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}>⌄</span>
                   </span>
@@ -218,7 +227,7 @@ function TablaPlana({
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
           <tr style={{ background: '#F1F5F9' }}>
-            {!ocultarCliente && <Th>Cliente</Th>}
+            {!ocultarCliente && <Th style={{ minWidth: 260 }}>Cliente</Th>}
             <Th>Área</Th>
             <Th>Indicador</Th>
             <Th style={{ minWidth: 260 }}>Nombre / Descripción</Th>
@@ -231,7 +240,7 @@ function TablaPlana({
         <tbody>
           {filas.map(f => (
             <tr key={f.id} style={{ borderTop: '1px solid #E2E8F0' }}>
-              {!ocultarCliente && <Td>{f.cliente}</Td>}
+              {!ocultarCliente && <Td style={{ minWidth: 260, whiteSpace: 'normal' }}>{f.cliente}</Td>}
               <Td><b>{f.area}</b></Td>
               <Td>
                 {f.indicador ? (

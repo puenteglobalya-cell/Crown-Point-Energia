@@ -269,24 +269,27 @@ td{padding:6px 12px;border-bottom:1px solid #eee}
     a.click()
   }, [data])
 
-  const handleExportCsv = useCallback(() => {
+  const [exportandoXlsx, setExportandoXlsx] = useState(false)
+  const handleExportXlsx = useCallback(async () => {
     if (!data) return
     const pointsAll = data.points
     const puntos = periodo === 6 ? pointsAll.slice(0, 6) : pointsAll
-    const valid = puntos.filter(p => p.brent > 0 || p.hh > 0)
-    const sep = ';'
-    const fmt = (n: number) => n.toString().replace('.', ',')
-    const header = ['Mes', 'ICE Brent (USD/bbl)', 'Henry Hub (USD/MMBtu)'].join(sep)
-    const rows = valid.map(p => [
-      p.label,
-      p.brent > 0 ? fmt(Number(p.brent.toFixed(2))) : '',
-      p.hh > 0 ? fmt(Number(p.hh.toFixed(3))) : '',
-    ].join(sep))
-    const csv = '\uFEFF' + [header, ...rows].join('\r\n')
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    a.download = `macro-cpe-${new Date().toISOString().slice(0, 10)}.csv`
-    a.click()
+    setExportandoXlsx(true)
+    try {
+      const res = await fetch('/api/macro/export', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ points: puntos }),
+      })
+      if (!res.ok) return
+      const blob = await res.blob()
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `macro-cpe-${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.click()
+    } finally {
+      setExportandoXlsx(false)
+    }
   }, [data, periodo])
 
   const handleCopy = useCallback(() => {
@@ -412,11 +415,12 @@ td{padding:6px 12px;border-bottom:1px solid #eee}
               ↓ Exportar
             </button>
             <button
-              onClick={handleExportCsv}
+              onClick={handleExportXlsx}
+              disabled={exportandoXlsx}
               className="btn"
               style={{ fontSize: 12, padding: '6px 16px' }}
             >
-              ↓ Excel (CSV)
+              {exportandoXlsx ? 'Generando…' : '↓ Excel (.xlsx)'}
             </button>
             <button
               onClick={handleCopy}

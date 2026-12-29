@@ -15,6 +15,26 @@ import type { DatosFacturacion } from '@/lib/parsers/facturacion'
 
 export const dynamic = 'force-dynamic'
 
+const MES_LABELS_CORTO = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
+
+// El período crudo de `reportes.periodo` viene como "YYYY-MM" o
+// "YYYY-MM_YYYY-MM" (rango) -- lo mostramos como "Mon-YY" o
+// "Mon-YY — Mon-YY" para que coincida con el título del reporte.
+function formatPeriodoLabel(periodo: string): string {
+  function unMes(s: string): string | null {
+    const m = s.match(/^(\d{4})-(\d{2})$/)
+    if (!m) return null
+    const mes = MES_LABELS_CORTO[parseInt(m[2], 10) - 1]
+    return mes ? `${mes}-${m[1].slice(2)}` : null
+  }
+  const rango = periodo.split('_')
+  if (rango.length === 2) {
+    const [a, b] = rango.map(unMes)
+    if (a && b) return a === b ? a : `${a} — ${b}`
+  }
+  return unMes(periodo) ?? periodo
+}
+
 const TYPE_LABELS: Record<string, string> = {
   facturacion: 'Facturación',
   ingresos:    'Ventas Estimadas',
@@ -425,7 +445,7 @@ function AgendaDia({
                         fontSize: 11, fontWeight: 700, color: '#334155', background: '#E2E8F0',
                         borderRadius: 999, padding: '2px 9px', letterSpacing: '.01em',
                       }}>
-                        {n.hora_inicio}{n.hora_fin ? `–${n.hora_fin}` : ''}
+                        {n.hora_inicio.slice(0, 5)}{n.hora_fin ? `–${n.hora_fin.slice(0, 5)}` : ''}
                       </span>
                     )}
                     {n.modalidad && (
@@ -524,7 +544,7 @@ function ReporteGroup({
             }}>
               <div>
                 <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#0F172A' }}>{r.titulo}</span>
-                <span style={{ fontSize: 11, color: '#94A3B8' }}>{r.periodo}</span>
+                <span style={{ fontSize: 11, color: '#94A3B8' }}>{formatPeriodoLabel(r.periodo)}</span>
               </div>
               <Link
                 href={`/api/admin/reportes/${r.id}`}
