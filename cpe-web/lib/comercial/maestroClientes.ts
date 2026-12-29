@@ -68,11 +68,20 @@ export interface ClienteSugerido {
   areasDisponibles: string[]
 }
 
+export interface IndicadorInfo {
+  codigo: string
+  significado: string | null
+  iva_pct: number
+  caba_pct: number | null
+  provincial_pct: number | null
+}
+
 export interface MaestroClientesResult {
   periodos: string[]
   periodo: string | null
   filas: FilaMaestro[]
   sugeridos: ClienteSugerido[]
+  indicadoresInfo: IndicadorInfo[]
 }
 
 export async function obtenerMaestroClientes(periodoParam?: string | null): Promise<MaestroClientesResult> {
@@ -110,9 +119,10 @@ export async function obtenerMaestroClientes(periodoParam?: string | null): Prom
 
   const { data: indicadoresRows, error: indErr } = await db
     .from('indicadores_impuestos')
-    .select('codigo, iva_pct, caba_pct, provincial_pct')
+    .select('codigo, significado, iva_pct, caba_pct, provincial_pct')
   if (indErr) throw new Error(indErr.message)
   const indicadores: IndicadorMaestro[] = indicadoresRows ?? []
+  const indicadoresInfo: IndicadorInfo[] = indicadoresRows ?? []
 
   const filas: FilaMaestro[] = (clientesAreas ?? []).map(ca => {
     const caba = cabaPorCuit.get(ca.cuit) ?? null
@@ -154,5 +164,5 @@ export async function obtenerMaestroClientes(periodoParam?: string | null): Prom
     })
     .filter(c => c.areasDisponibles.length > 0)
 
-  return { periodos, periodo, filas, sugeridos }
+  return { periodos, periodo, filas, sugeridos, indicadoresInfo }
 }

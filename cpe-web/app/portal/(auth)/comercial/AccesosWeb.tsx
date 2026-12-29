@@ -9,12 +9,18 @@ function confirmarBorrado(mensaje: string): boolean {
   return (texto ?? '').trim().toLowerCase() === 'borrar'
 }
 
-export default function AccesosWeb() {
+export default function AccesosWeb({ addTrigger }: { addTrigger?: number } = {}) {
   const [items, setItems] = useState<Acceso[]>([])
   const [loading, setLoading] = useState(true)
   const [mostrarForm, setMostrarForm] = useState(false)
   const [visibles, setVisibles] = useState<Set<string>>(new Set())
   const [copiado, setCopiado] = useState('')
+
+  // El botón "+ Agregar" del header de la sección (fuera de este componente)
+  // incrementa addTrigger -- cada cambio abre el formulario.
+  useEffect(() => {
+    if (addTrigger) setMostrarForm(true)
+  }, [addTrigger])
 
   useEffect(() => {
     fetch('/api/comercial/accesos')

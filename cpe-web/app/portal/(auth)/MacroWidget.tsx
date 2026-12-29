@@ -223,11 +223,16 @@ function MacroCard({
 }
 
 // ── Main widget ───────────────────────────────────────────────────────────────
+type Metrica = 'ambos' | 'brent' | 'hh'
+type Periodo = 12 | 6
+
 export function MacroWidget() {
   const [data, setData]       = useState<MacroData | null>(null)
   const [err,  setErr]        = useState(false)
   const [copied, setCopied]   = useState(false)
   const [showPrev, setShowPrev] = useState(false)
+  const [metrica, setMetrica] = useState<Metrica>('ambos')
+  const [periodo, setPeriodo] = useState<Periodo>(12)
 
   useEffect(() => {
     fetch('/api/macro', { cache: 'no-store' })
@@ -273,13 +278,37 @@ td{padding:6px 12px;border-bottom:1px solid #eee}
   if (err) return null
 
   const noData = data && !data.hasHH && !data.hasBrent
-  const points = data?.points ?? []
+  const pointsAll = data?.points ?? []
+  const points = periodo === 6 ? pointsAll.slice(0, 6) : pointsAll
+  const mostrarBrent = metrica !== 'hh'
+  const mostrarHH    = metrica !== 'brent'
 
   return (
     <section className="macro-section">
       {/* Header */}
       <div className="macro-header">
-        <h2 className="macro-header__title">Macro — próximos 12 meses</h2>
+        <h2 className="macro-header__title">Macro — próximos {periodo} meses</h2>
+        <div style={{ display: 'flex', gap: 6, marginLeft: 8 }}>
+          <select
+            value={metrica}
+            onChange={e => setMetrica(e.target.value as Metrica)}
+            className="btn"
+            style={{ fontSize: 11, padding: '3px 8px' }}
+          >
+            <option value="ambos">Ambos</option>
+            <option value="brent">Brent</option>
+            <option value="hh">Henry Hub</option>
+          </select>
+          <select
+            value={periodo}
+            onChange={e => setPeriodo(Number(e.target.value) as Periodo)}
+            className="btn"
+            style={{ fontSize: 11, padding: '3px 8px' }}
+          >
+            <option value={12}>12m</option>
+            <option value={6}>6m</option>
+          </select>
+        </div>
         {data?.updatedAt && (
           <span className="macro-header__meta">
             {new Date(data.updatedAt).toLocaleDateString('es-AR')}
@@ -317,7 +346,7 @@ td{padding:6px 12px;border-bottom:1px solid #eee}
       {data && (data.hasBrent || data.hasHH) && (
         <>
           <div className="macro-grid">
-            {data.hasBrent && (
+            {data.hasBrent && mostrarBrent && (
               <MacroCard
                 eyebrow="ICE Futures Europe"
                 title="ICE Brent Crude"
@@ -333,7 +362,7 @@ td{padding:6px 12px;border-bottom:1px solid #eee}
                   : undefined}
               />
             )}
-            {data.hasHH && (
+            {data.hasHH && mostrarHH && (
               <MacroCard
                 eyebrow="CME · NYMEX"
                 title="Henry Hub Natural Gas"
