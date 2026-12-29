@@ -6,13 +6,16 @@ import type { FilaMaestro, IndicadorInfo } from '@/lib/comercial/maestroClientes
 type Pill = 'todos' | 'caba' | 'chubut' | 'exento'
 
 export default function IndicadoresSAP({
-  filas, indicadoresInfo, periodo, periodos,
+  filas: filasIniciales, indicadoresInfo, periodo: periodoInicial, periodos,
 }: {
   filas: FilaMaestro[]
   indicadoresInfo: IndicadorInfo[]
   periodo: string | null
   periodos: string[]
 }) {
+  const [filas, setFilas] = useState(filasIniciales)
+  const [periodo, setPeriodo] = useState(periodoInicial)
+  const [cargandoPeriodo, setCargandoPeriodo] = useState(false)
   const [vista, setVista] = useState<'cliente' | 'tabla'>('cliente')
   const [busqueda, setBusqueda] = useState('')
   const [clienteSel, setClienteSel] = useState('')
@@ -20,6 +23,21 @@ export default function IndicadoresSAP({
   const [pill, setPill] = useState<Pill>('todos')
   const [expandidos, setExpandidos] = useState<Set<string>>(new Set())
   const [copiado, setCopiado] = useState('')
+
+  async function cambiarPeriodo(nuevoPeriodo: string) {
+    setPeriodo(nuevoPeriodo)
+    setCargandoPeriodo(true)
+    try {
+      const res = await fetch(`/api/comercial/maestro-clientes?periodo=${encodeURIComponent(nuevoPeriodo)}`)
+      if (res.ok) {
+        const data = await res.json() as { periodo: string | null; filas: FilaMaestro[] }
+        setFilas(data.filas)
+        setPeriodo(data.periodo)
+      }
+    } finally {
+      setCargandoPeriodo(false)
+    }
+  }
 
   const significadoPorCodigo = useMemo(() => {
     const m = new Map<string, string>()
@@ -127,9 +145,21 @@ export default function IndicadoresSAP({
       </div>
 
       {periodo && (
-        <p style={{ fontSize: 11, color: '#64748B', marginBottom: 12 }}>
-          Alícuota CABA vigente para el período <strong>{periodo}</strong>{periodos.length > 1 ? ` (de ${periodos.length} disponibles)` : ''}.
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 11, color: '#64748B' }}>Padrón AGIP (alícuota CABA) del período:</span>
+          {periodos.length > 1 ? (
+            <select
+              value={periodo}
+              onChange={e => cambiarPeriodo(e.target.value)}
+              style={{ fontSize: 11.5, fontWeight: 700, padding: '4px 8px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#0F172A' }}
+            >
+              {periodos.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+          ) : (
+            <strong style={{ fontSize: 11.5, color: '#0F172A' }}>{periodo}</strong>
+          )}
+          {cargandoPeriodo && <span style={{ fontSize: 11, color: '#94A3B8' }}>Actualizando…</span>}
+        </div>
       )}
 
       {filtradas.length === 0 ? (
