@@ -3,13 +3,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { COMERCIAL_NAV_EVENT } from './NavButton'
 
-type ViewId = 'resumen' | 'curvas' | 'calendario' | 'indicadores' | 'tablero' | 'anexos'
+type ViewId = 'resumen' | 'curvas' | 'calendario' | 'indicadores' | 'facturacion' | 'tablero' | 'anexos'
 
 const NAV_ITEMS: { id: ViewId; label: string; badge?: string }[] = [
   { id: 'resumen',     label: 'Resumen Ejecutivo' },
   { id: 'curvas',      label: 'Curvas de Gestión' },
   { id: 'calendario',  label: 'Calendario' },
   { id: 'indicadores', label: 'Indicadores SAP', badge: 'Clave' },
+  { id: 'facturacion', label: 'Facturación' },
   { id: 'tablero',     label: 'Tablero y Clientes' },
   { id: 'anexos',      label: 'Anexos / Links' },
 ]
@@ -24,17 +25,19 @@ const TITULOS: Record<ViewId, string> = {
   curvas:      'Curvas de Gestión',
   calendario:  'Calendario',
   indicadores: 'Indicadores SAP',
+  facturacion: 'Facturación',
   tablero:     'Tablero y Clientes',
   anexos:      'Anexos / Links',
 }
 
 export default function ComercialShell({
-  resumen, curvas, calendario, indicadores, tablero, anexos, verAccesos, eventosHoyManana,
+  resumen, curvas, calendario, indicadores, facturacion, tablero, anexos, verAccesos, eventosHoyManana,
 }: {
   resumen: ReactNode
   curvas: ReactNode
   calendario: ReactNode
   indicadores: ReactNode
+  facturacion: ReactNode
   tablero: ReactNode
   anexos: ReactNode
   verAccesos: boolean
@@ -65,7 +68,7 @@ export default function ComercialShell({
   }
 
   const contenidos: Record<ViewId, ReactNode> = {
-    resumen, curvas, calendario, indicadores, tablero, anexos,
+    resumen, curvas, calendario, indicadores, facturacion, tablero, anexos,
   }
 
   return (

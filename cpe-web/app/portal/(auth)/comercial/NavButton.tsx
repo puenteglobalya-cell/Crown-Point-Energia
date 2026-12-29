@@ -5,7 +5,7 @@ export const COMERCIAL_NAV_EVENT = 'cpe-comercial-nav'
 export default function NavButton({
   target, children, style,
 }: {
-  target: 'resumen' | 'curvas' | 'calendario' | 'indicadores' | 'tablero' | 'anexos'
+  target: 'resumen' | 'curvas' | 'calendario' | 'indicadores' | 'facturacion' | 'tablero' | 'anexos'
   children: React.ReactNode
   style?: React.CSSProperties
 }) {

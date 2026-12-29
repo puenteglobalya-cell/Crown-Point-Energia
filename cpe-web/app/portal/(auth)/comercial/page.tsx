@@ -11,6 +11,7 @@ import NavButton from './NavButton'
 import { MacroWidget } from '../MacroWidget'
 import { getCurrentUserAndRole } from '@/lib/roles'
 import { obtenerMaestroClientes } from '@/lib/comercial/maestroClientes'
+import type { DatosFacturacion } from '@/lib/parsers/facturacion'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +33,7 @@ export default async function ComercialPage() {
   const hoyIso = ahoraAr.toISOString().slice(0, 10)
   const mananaIso = new Date(ahoraAr.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
-  const [facturacionRes, ingresosRes, comercialRes, seRes, maestroClientes, notasRes, tiposRes] = await Promise.all([
+  const [facturacionRes, ingresosRes, comercialRes, seRes, maestroClientes, notasRes, tiposRes, facturacionDetalleRes] = await Promise.all([
     db.from('reportes')
       .select('id, tipo_id:type_id, titulo, periodo, created_at')
       .eq('type_id', 'facturacion')
@@ -71,6 +72,13 @@ export default async function ComercialPage() {
     db.from('comercial_calendario_tipos')
       .select('id, nombre, color, orden')
       .order('orden', { ascending: true }),
+
+    db.from('reportes')
+      .select('id, titulo, periodo, datos')
+      .eq('type_id', 'facturacion')
+      .eq('estado', 'publicado')
+      .order('created_at', { ascending: false })
+      .limit(1),
   ])
 
   type ReporteRow = { id: string; tipo_id: string | null; titulo: string; periodo: string; created_at: string }
@@ -109,6 +117,37 @@ export default async function ComercialPage() {
   const coloresPorTipo = new Map(((tiposRes.data ?? []) as TipoCategoria[]).map(t => [t.id, t.color]))
   const notasHoy = notasAgenda.filter(n => n.fecha === hoyIso)
   const notasManana = notasAgenda.filter(n => n.fecha === mananaIso)
+
+  // ── Facturación definitiva (último reporte de facturación publicado) ──
+  const facturacionReporte = facturacionDetalleRes.data?.[0] as { id: string; titulo: string; periodo: string; datos: DatosFacturacion } | undefined
+  const facturacionDatos = facturacionReporte?.datos ?? null
+
+  type ResumenBloque = { bloque: string; volumen: number; dolares: number; precio: number | null }
+  function resumenPorBloque(datos: DatosFacturacion, filtro: (l: DatosFacturacion['lineas'][number]) => boolean, orden: string[]): ResumenBloque[] {
+    const m = new Map<string, { volumen: number; dolares: number }>()
+    for (const l of datos.lineas) {
+      if (!filtro(l)) continue
+      if (!m.has(l.bloque)) m.set(l.bloque, { volumen: 0, dolares: 0 })
+      const acc = m.get(l.bloque)!
+      acc.volumen += l.cantidad
+      acc.dolares += l.importe_usd
+    }
+    const rows = Array.from(m.entries()).map(([bloque, acc]) => ({
+      bloque, volumen: acc.volumen, dolares: acc.dolares,
+      precio: acc.volumen !== 0 ? acc.dolares / acc.volumen : null,
+    }))
+    return rows.sort((a, b) => {
+      const ia = orden.indexOf(a.bloque), ib = orden.indexOf(b.bloque)
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+    })
+  }
+
+  const resumenPetroleo = facturacionDatos
+    ? resumenPorBloque(facturacionDatos, l => l.es_petroleo, ['ET', 'PCKK', 'CH', 'PPC', 'ENA'])
+    : []
+  const resumenGas = facturacionDatos
+    ? resumenPorBloque(facturacionDatos, l => l.es_gas, ['Gas'])
+    : []
 
   // ── Resumen Ejecutivo ──
   const resumen = (
@@ -212,6 +251,77 @@ export default async function ComercialPage() {
     </div>
   )
 
+  // ── Facturación ──
+  const facturacion_vista = (
+    <div>
+      <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 16px' }}>
+        Precios, volúmenes y dólares definitivos facturados — último reporte de facturación publicado.
+      </p>
+      {!facturacionDatos ? (
+        <p style={{ fontSize: 13, color: '#94A3B8' }}>Todavía no hay ningún reporte de facturación publicado.</p>
+      ) : (
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
+            <div>
+              <h3 style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', margin: '0 0 2px' }}>{facturacionReporte?.titulo}</h3>
+              <p style={{ fontSize: 12, color: '#64748B', margin: 0 }}>Período: {facturacionDatos.periodo}</p>
+            </div>
+            <Link
+              href={`/api/admin/reportes/${facturacionReporte?.id}`}
+              target="_blank"
+              style={{
+                fontSize: 12.5, fontWeight: 600, color: '#334155', background: '#FFFFFF',
+                border: '1px solid #CBD5E1', borderRadius: 8, padding: '7px 14px', textDecoration: 'none',
+              }}
+            >
+              Ver reporte completo →
+            </Link>
+          </div>
+
+          <h4 style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '.03em' }}>Petróleo</h4>
+          <TablaFacturacionBloques filas={resumenPetroleo} unidad="bbl" />
+
+          {resumenGas.length > 0 && (
+            <>
+              <h4 style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', margin: '28px 0 10px', textTransform: 'uppercase', letterSpacing: '.03em' }}>Gas</h4>
+              <TablaFacturacionBloques filas={resumenGas} unidad="m³" />
+            </>
+          )}
+
+          <h4 style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', margin: '28px 0 10px', textTransform: 'uppercase', letterSpacing: '.03em' }}>Dólares facturados por mes</h4>
+          <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, overflow: 'hidden', overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr style={{ background: '#F1F5F9' }}>
+                  {facturacionDatos.meses.map(m => (
+                    <th key={m} style={{ textAlign: 'right', padding: '10px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                      {facturacionDatos.mes_labels[m] ?? m}
+                    </th>
+                  ))}
+                  <th style={{ textAlign: 'right', padding: '10px 14px', fontSize: 11, fontWeight: 700, color: '#0F172A', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style={{ borderTop: '1px solid #E2E8F0' }}>
+                  {facturacionDatos.meses.map(m => (
+                    <td key={m} style={{ textAlign: 'right', padding: '10px 14px', color: '#334155', whiteSpace: 'nowrap' }}>
+                      US$ {Math.round(facturacionDatos.resumen.por_mes[m] ?? 0).toLocaleString('es-AR')}
+                    </td>
+                  ))}
+                  <td style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                    US$ {Math.round(facturacionDatos.resumen.neto).toLocaleString('es-AR')}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+
   // ── Tablero y Clientes ──
   const tablero = (
     <div>
@@ -238,6 +348,7 @@ export default async function ComercialPage() {
       curvas={curvas}
       calendario={calendario}
       indicadores={indicadores}
+      facturacion={facturacion_vista}
       tablero={tablero}
       anexos={anexos}
       verAccesos={verAccesos}
@@ -329,6 +440,50 @@ function AgendaDia({
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+/* ── TablaFacturacionBloques: precio/volumen/dólares por bloque, en la vista Facturación ── */
+function TablaFacturacionBloques({
+  filas, unidad,
+}: {
+  filas: { bloque: string; volumen: number; dolares: number; precio: number | null }[]
+  unidad: string
+}) {
+  if (filas.length === 0) return <p style={{ fontSize: 13, color: '#94A3B8' }}>Sin datos.</p>
+  const totalVolumen = filas.reduce((a, f) => a + f.volumen, 0)
+  const totalDolares = filas.reduce((a, f) => a + f.dolares, 0)
+  return (
+    <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, overflow: 'hidden', overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <thead>
+          <tr style={{ background: '#F1F5F9' }}>
+            <th style={{ textAlign: 'left', padding: '10px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Área</th>
+            <th style={{ textAlign: 'right', padding: '10px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Volumen ({unidad})</th>
+            <th style={{ textAlign: 'right', padding: '10px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Precio prom. (US$/{unidad})</th>
+            <th style={{ textAlign: 'right', padding: '10px 14px', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Dólares facturados</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map(f => (
+            <tr key={f.bloque} style={{ borderTop: '1px solid #E2E8F0' }}>
+              <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0F172A' }}>{f.bloque}</td>
+              <td style={{ textAlign: 'right', padding: '10px 14px', color: '#334155' }}>{Math.round(f.volumen).toLocaleString('es-AR')}</td>
+              <td style={{ textAlign: 'right', padding: '10px 14px', color: '#334155' }}>{f.precio != null ? f.precio.toFixed(2).replace('.', ',') : '—'}</td>
+              <td style={{ textAlign: 'right', padding: '10px 14px', color: '#334155' }}>US$ {Math.round(f.dolares).toLocaleString('es-AR')}</td>
+            </tr>
+          ))}
+          <tr style={{ borderTop: '2px solid #E2E8F0', background: '#F8FAFC' }}>
+            <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0F172A' }}>Total</td>
+            <td style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 700, color: '#0F172A' }}>{Math.round(totalVolumen).toLocaleString('es-AR')}</td>
+            <td style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 700, color: '#0F172A' }}>
+              {totalVolumen !== 0 ? (totalDolares / totalVolumen).toFixed(2).replace('.', ',') : '—'}
+            </td>
+            <td style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 700, color: '#0F172A' }}>US$ {Math.round(totalDolares).toLocaleString('es-AR')}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   )
 }
