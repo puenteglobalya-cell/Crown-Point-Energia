@@ -7,6 +7,7 @@ import PostItsComercial from './PostItsComercial'
 import AccesosWeb from './AccesosWeb'
 import { MacroWidget } from '../MacroWidget'
 import { getCurrentUserAndRole } from '@/lib/roles'
+import { obtenerMaestroClientes } from '@/lib/comercial/maestroClientes'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,7 @@ export default async function ComercialPage() {
 
   const db = createSupabaseServerAdminClient()
 
-  const [facturacionRes, ingresosRes, comercialRes, seRes] = await Promise.all([
+  const [facturacionRes, ingresosRes, comercialRes, seRes, maestroClientes] = await Promise.all([
     db.from('reportes')
       .select('id, tipo_id:type_id, titulo, periodo, created_at')
       .eq('type_id', 'facturacion')
@@ -48,6 +49,8 @@ export default async function ComercialPage() {
       .select('id, fecha_desde, fecha_hasta, scraped_at, headers, filas, brent_ref')
       .order('fecha_desde', { ascending: false })
       .limit(24),
+
+    obtenerMaestroClientes(null).catch(() => ({ periodos: [], periodo: null, filas: [], sugeridos: [] })),
   ])
 
   type ReporteRow = { id: string; tipo_id: string | null; titulo: string; periodo: string; created_at: string }
@@ -220,8 +223,44 @@ export default async function ComercialPage() {
           className="btn btn-secondary"
           style={{ textDecoration: 'none', padding: '10px 20px', fontSize: 14, display: 'inline-block', marginLeft: 10 }}
         >
-          Ver maestro de clientes →
+          Ver / editar maestro completo →
         </Link>
+
+        {maestroClientes.filas.length > 0 ? (
+          <div style={{ overflowX: 'auto', marginTop: 20 }}>
+            <table className="t" style={{ width: '100%', fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>CUIT</th>
+                  <th>Área</th>
+                  <th>IVA</th>
+                  <th>CABA</th>
+                  <th>Provincia</th>
+                  <th>Indicador</th>
+                </tr>
+              </thead>
+              <tbody>
+                {maestroClientes.filas.map(f => (
+                  <tr key={f.id}>
+                    <td>{f.cliente}</td>
+                    <td>{f.cuit}</td>
+                    <td><b>{f.area}</b></td>
+                    <td>{f.iva}</td>
+                    <td>{f.caba != null ? `${f.caba.toFixed(2).replace('.', ',')}%` : <i style={{ color: '#8e91b0' }}>A definir</i>}</td>
+                    <td>{f.provincia ? `${f.provincia}${f.percepcionProvincial != null ? ` ${f.percepcionProvincial}%` : ''}` : '—'}</td>
+                    <td><b>{f.indicador ?? '—'}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {maestroClientes.periodo && (
+              <p style={{ fontSize: 11, color: '#8e91b0', marginTop: 8 }}>Período: {maestroClientes.periodo}</p>
+            )}
+          </div>
+        ) : (
+          <p style={{ fontSize: 13, color: '#8e91b0', marginTop: 16 }}>Todavía no hay clientes cargados en el maestro.</p>
+        )}
       </section>
 
       {/* ── Referencia de Mercado SE ── */}
