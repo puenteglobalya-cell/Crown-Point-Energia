@@ -78,7 +78,7 @@ export default async function ComercialPage() {
     { id: 'sec-forecast',    label: 'Forecast de Precios' },
     { id: 'sec-calendario',  label: 'Calendario' },
     { id: 'sec-fletes',      label: 'Fletes' },
-    { id: 'sec-maestro',     label: 'Maestro de Clientes' },
+    { id: 'sec-maestro',     label: 'Indicadores de Impuestos' },
     { id: 'sec-referencia',  label: 'Referencia de Mercado' },
     ...(verAccesos ? [{ id: 'sec-accesos', label: 'Accesos Web' }] : []),
   ]
@@ -200,13 +200,13 @@ export default async function ComercialPage() {
         </Link>
       </section>
 
-      {/* ── Maestro de Clientes (IVA/IIBB por área) ── */}
+      {/* ── Indicadores de Impuestos (IVA/IIBB por área) ── */}
       <section id="sec-maestro" style={{ marginBottom: 40, scrollMarginTop: 24 }}>
         <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg)', margin: '0 0 4px', fontFamily: 'var(--font-display)' }}>
-          Maestro de Clientes — IVA/IIBB por área
+          Indicadores de Impuestos — IVA / IIBB por área
         </h2>
         <p style={{ fontSize: 12, color: '#8e91b0', margin: '0 0 16px' }}>
-          Cliente × área × período, con la alícuota de percepción CABA del padrón AGIP
+          Cliente × área × período, con la alícuota de percepción CABA del padrón AGIP y el código de indicador SAP
         </p>
         <Link
           href="/portal/comercial/padron-agip"

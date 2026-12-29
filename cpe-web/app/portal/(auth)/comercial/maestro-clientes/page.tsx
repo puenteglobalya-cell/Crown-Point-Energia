@@ -51,7 +51,6 @@ export default function MaestroClientesPage() {
 
   const indFileRef = useRef<HTMLInputElement>(null)
   const [indicadores, setIndicadores] = useState<IndicadorFila[]>([])
-  const [mostrarIndicadores, setMostrarIndicadores] = useState(false)
   const [indCargando, setIndCargando] = useState(false)
   const [indErr, setIndErr] = useState('')
 
@@ -77,12 +76,6 @@ export default function MaestroClientesPage() {
     }
   }
 
-  async function toggleIndicadores() {
-    const next = !mostrarIndicadores
-    setMostrarIndicadores(next)
-    if (next) await cargarIndicadores()
-  }
-
   async function handleIndicadoresFile(file: File) {
     setIndErr('')
     setIndCargando(true)
@@ -93,7 +86,6 @@ export default function MaestroClientesPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al cargar el Excel de indicadores.')
       await cargarIndicadores()
-      setMostrarIndicadores(true)
       await cargar(periodo ?? undefined)
     } catch (e) {
       setIndErr((e as Error).message)
@@ -183,7 +175,7 @@ export default function MaestroClientesPage() {
     }
   }
 
-  useEffect(() => { cargar() }, [])
+  useEffect(() => { cargar(); cargarIndicadores() }, [])
 
   async function agregarSugerido(s: ClienteSugerido) {
     setAgregandoSugerido(s.cuit)
@@ -454,9 +446,6 @@ export default function MaestroClientesPage() {
               onChange={e => { const f = e.target.files?.[0]; if (f) handleIndicadoresFile(f) }}
             />
           </label>
-          <button onClick={toggleIndicadores} className="btn btn-secondary" style={{ padding: '8px 16px', fontSize: 13 }}>
-            {mostrarIndicadores ? 'Ocultar lista' : 'Ver / editar indicadores cargados'}
-          </button>
         </div>
         {indErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{indErr}</p>}
 
@@ -503,8 +492,7 @@ export default function MaestroClientesPage() {
           {indAltaErr && <p style={{ color: 'var(--rojo, #c0392b)', fontSize: 13, marginTop: 10 }}>{indAltaErr}</p>}
         </div>
 
-        {mostrarIndicadores && (
-          <div style={{ marginTop: 18, overflowX: 'auto' }}>
+        <div style={{ marginTop: 18, overflowX: 'auto' }}>
             {indCargando ? (
               <p style={{ fontSize: 13, color: 'var(--muted2, #667)' }}>Cargando…</p>
             ) : (
@@ -543,8 +531,7 @@ export default function MaestroClientesPage() {
                 </tbody>
               </table>
             )}
-          </div>
-        )}
+        </div>
       </section>
 
     </div>
