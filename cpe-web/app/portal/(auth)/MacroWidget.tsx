@@ -269,6 +269,26 @@ td{padding:6px 12px;border-bottom:1px solid #eee}
     a.click()
   }, [data])
 
+  const handleExportCsv = useCallback(() => {
+    if (!data) return
+    const pointsAll = data.points
+    const puntos = periodo === 6 ? pointsAll.slice(0, 6) : pointsAll
+    const valid = puntos.filter(p => p.brent > 0 || p.hh > 0)
+    const sep = ';'
+    const fmt = (n: number) => n.toString().replace('.', ',')
+    const header = ['Mes', 'ICE Brent (USD/bbl)', 'Henry Hub (USD/MMBtu)'].join(sep)
+    const rows = valid.map(p => [
+      p.label,
+      p.brent > 0 ? fmt(Number(p.brent.toFixed(2))) : '',
+      p.hh > 0 ? fmt(Number(p.hh.toFixed(3))) : '',
+    ].join(sep))
+    const csv = '\uFEFF' + [header, ...rows].join('\r\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    a.download = `macro-cpe-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+  }, [data, periodo])
+
   const handleCopy = useCallback(() => {
     navigator.clipboard.writeText(window.location.origin + '/portal').then(() => {
       setCopied(true); setTimeout(() => setCopied(false), 2000)
@@ -390,6 +410,13 @@ td{padding:6px 12px;border-bottom:1px solid #eee}
               style={{ fontSize: 12, padding: '6px 16px' }}
             >
               ↓ Exportar
+            </button>
+            <button
+              onClick={handleExportCsv}
+              className="btn"
+              style={{ fontSize: 12, padding: '6px 16px' }}
+            >
+              ↓ Excel (CSV)
             </button>
             <button
               onClick={handleCopy}
